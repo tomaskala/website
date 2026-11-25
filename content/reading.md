@@ -1,6 +1,5 @@
 +++
 title = 'Reading'
-date = 2024-07-27T13:11:24+02:00
 norss = true
 +++
 

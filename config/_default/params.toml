@@ -1,0 +1,16 @@
+[params]
+mainSections = ["posts"]
+read_more_copy = "Read more"
+show_reading_time = true
+
+[ananke]
+show_recent_posts = true
+
+[ananke.social.follow]
+networks = ["github", "linkedin"]
+
+[ananke.social.github]
+username = "tomaskala"
+
+[ananke.social.linkedin]
+username = "tomas-kala-96506b296"
