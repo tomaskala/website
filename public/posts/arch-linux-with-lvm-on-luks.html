@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2023-02-27" />
+  <title>Arch Linux With LVM on LUKS</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Arch Linux With LVM on LUKS</h1>
+<p class="date">2023-02-27</p>
+</header>
+<p>I’ve been using Arch Linux for the past several years, but never
+quite got to documenting the exact steps I use for installation. Every
+time I do a reinstall, I have to spend some time re-learning what
+exactly I have to configure to have the system I want. This is my
+attempt to document the installation steps so that I can recall them
+whenever I need.</p>
+<p>At the time of writing, there is the handy <a
+href="https://wiki.archlinux.org/title/Archinstall">archinstall</a>
+library, but I still prefer the old-school manual installation.</p>
+<p>We’ll end up with a UEFI-booting system with LVM on LUKS. No GUI is
+installed in this guide, since I do that using one of my repos,
+depending on whether I run <a
+href="https://github.com/tomaskala/suckless">X</a> or <a
+href="https://github.com/tomaskala/suckmore">Wayland</a></p>
+<p>First, download an image from <a
+href="https://archlinux.org/download/"
+class="uri">https://archlinux.org/download/</a> and copy it to a USB
+drive, after having verified the file integrity.</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> cat archlinux-YYYY.MM.DD-x86_64.iso <span class="op">&gt;</span>/dev/sdX <span class="kw">&amp;&amp;</span> <span class="fu">sync</span></span></code></pre></div>
+<h1 id="network-configuration">Network configuration</h1>
+<p>If you are connected over Ethernet using DHCP, the network connection
+should get picked up automatically. For Wi-Fi, authenticate using
+<code>iwctl</code>:</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">$ iwctl</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">[iwd]</span><span class="dt"># device list</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">[iwd]</span><span class="dt"># station &lt;device-name&gt; scan</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">[iwd]</span><span class="dt"># station &lt;device-name&gt; get-networks</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">[iwd]</span><span class="dt"># station &lt;device-name&gt; connect &lt;ssid&gt;</span></span></code></pre></div>
+<h1 id="disk-partitioning">Disk partitioning</h1>
+<p>Check your drives with</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> fdisk <span class="at">-l</span></span></code></pre></div>
+<p>The rest of the guide assumes that Arch is installed to
+<code>/dev/sda</code>. Run <code>fdisk</code> on this device and start
+partitioning.</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> fdisk /dev/sda</span></code></pre></div>
+<p>First, create a 600M EFI partition:</p>
+<ul>
+<li><code>n</code> (new partition)</li>
+<li><code>Enter</code> (accept the default partition type)</li>
+<li><code>Enter</code> (accept the default partition number)</li>
+<li><code>Enter</code> (accept the default first sector)</li>
+<li><code>+600M</code> (partition size)</li>
+<li><code>t</code> (partition type)</li>
+<li><code>Enter</code> (accept the default partition number)</li>
+<li><code>ef</code> (EFI)</li>
+</ul>
+<p>Next, create a 1G boot partition:</p>
+<ul>
+<li><code>n</code></li>
+<li><code>Enter</code></li>
+<li><code>Enter</code></li>
+<li><code>Enter</code></li>
+<li><code>+1G</code></li>
+<li><code>t</code></li>
+<li><code>Enter</code></li>
+<li><code>83</code> (Linux)</li>
+</ul>
+<p>Finally, create the LVM partition taking up the remaining space:</p>
+<ul>
+<li><code>n</code></li>
+<li><code>Enter</code></li>
+<li><code>Enter</code></li>
+<li><code>Enter</code></li>
+<li><code>Enter</code></li>
+<li><code>t</code></li>
+<li><code>Enter</code></li>
+<li><code>8e</code> (Linux LVM)</li>
+</ul>
+<p>Check that everything is OK by typing <code>p</code>. Write the
+changes by typing <code>w</code>.</p>
+<p>There are now three partitions:</p>
+<ol type="1">
+<li><code>/dev/sda1</code> for EFI. This will be formatted with
+FAT.</li>
+<li><code>/dev/sda2</code> for <code>/boot</code>. This will be
+formatted with EXT4.</li>
+<li><code>/dev/sda3</code> for LVM on LUKS.</li>
+</ol>
+<p>To create the file systems for the first two, enter</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkfs.fat <span class="at">-F32</span> /dev/sda1</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkfs.ext4 /dev/sda2</span></code></pre></div>
+<h1 id="lvm-on-luks">LVM on LUKS</h1>
+<p>Here we’ll setup disk encryption using LUKS followed by LVM with
+several partitions. By using LVM on LUKS, we can have multiple logical
+volumes all accessed using a single encryption key. The opposite would
+be LUKS on LVM, which would allow an encrypted volume to span more
+devices, with the volume group visible without decrypting the encrypted
+volumes.</p>
+<p>Setup encryption on the third partition. This will prompt you for a
+passphrase.</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> cryptsetup luksFormat /dev/sda3</span></code></pre></div>
+<p>To be able to create the logical volumes and proceed with the
+installation, we need to open the encrypted partition. This will prompt
+you for the passphrase defined in the previous step.</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> cryptsetup open /dev/sda3 root</span></code></pre></div>
+<p>Here, <code>root</code> is arbitrary and only describes where the
+unlocked partition should be mapped. Once opened, it can be accessed in
+<code>/dev/mapper/root</code>.</p>
+<p>Initialize a physical volume for use by LVM:</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> pvcreate <span class="at">--dataalignment</span> 1m /dev/mapper/root</span></code></pre></div>
+<p>Create a volume group in the physical volume we’ve just created:</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> vgcreate vg0 /dev/mapper/root</span></code></pre></div>
+<p>The name of the group (<code>vg0</code> here) is arbitrary.</p>
+<p>Finally, we can create the logical volumes.</p>
+<ol type="1">
+<li>An 8G swap partition.</li>
+<li>A 50G file system root partition.</li>
+<li>A home partition taking up all the remaining space.</li>
+</ol>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> lvcreate <span class="at">-L</span> 8G vg0 <span class="at">-n</span> swap</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> lvcreate <span class="at">-L</span> 50G vg0 <span class="at">-n</span> root</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> lvcreate <span class="at">-l</span> 100%FREE vg0 <span class="at">-n</span> home</span></code></pre></div>
+<p>Each partition needs a file system; I use <code>ext4</code>.</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkswap /dev/mapper/vg0-swap</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkfs.ext4 /dev/mapper/vg0-root</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkfs.ext4 /dev/mapper/vg0-home</span></code></pre></div>
+<p>The partitions now have to be mounted, along with the
+<code>/boot</code> and EFI partitions.</p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mount /dev/mapper/vg0-root /mnt</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkdir /mnt/boot</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mount /dev/sda2 /mnt/boot</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkdir /mnt/boot/efi</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mount /dev/sda1 /mnt/boot/efi</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkdir /mnt/home</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mount /dev/mapper/vg0-home /mnt/home</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> swapon /dev/mapper/vg0-swap</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkdir /mnt/etc</span></code></pre></div>
+<p>Generate the fstab file.</p>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> genfstab <span class="at">-U</span> /mnt <span class="op">&gt;&gt;</span>/mnt/etc/fstab</span></code></pre></div>
+<p>Make <code>/tmp</code> a RAM disk for increased speed and reduced SSD
+wear:</p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> echo <span class="st">&#39;tmpfs /tmp tmpfs defaults,noatime,mode=1777 0 0&#39;</span> <span class="op">&gt;&gt;</span>/mnt/etc/fstab</span></code></pre></div>
+<h1 id="arch-installation">Arch installation</h1>
+<p>First, use <code>pacstrap</code> to install the <code>base</code>
+package, the Linux kernel and firmware. When that’s done, chroot into
+the newly installed system.</p>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> pacstrap <span class="at">-i</span> /mnt base base-devel linux linux-firmware</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> arch-chroot /mnt</span></code></pre></div>
+<p>At this point, we are working inside the newly installed system.
+Install some additional packages. Based on your CPU manufacturer, select
+either <code>amd-ucode</code> or <code>intel-ucode</code> in place of
+<code>&lt;cpu-ucode&gt;</code>.</p>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> pacman <span class="at">-S</span> <span class="op">&lt;</span>cpu-ucode<span class="op">&gt;</span> sudo vim iwd lvm2 grub efibootmgr</span></code></pre></div>
+<p>Set a hostname of your choice:</p>
+<div class="sourceCode" id="cb17"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> echo <span class="st">&#39;&lt;hostname&gt;&#39;</span> <span class="op">&gt;</span>/etc/hostname</span></code></pre></div>
+<p>Make sure the <code>/etc/hosts</code> file contains the following
+lines:</p>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="dt">127.0.0.1 localhost.localdomain localhost</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="dt">::1 localhost.localdomain localhost</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="dt">127.0.0.1 &lt;hostname&gt;.localdomain &lt;hostname&gt;</span></span></code></pre></div>
+<p>Define your locale by uncommenting it inside
+<code>/etc/locale.gen</code> (in my case,
+<code>en_US.UTF-8 UTF-8</code>) and running</p>
+<div class="sourceCode" id="cb19"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> locale-gen</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> echo <span class="st">&#39;LANG=en_US.UTF-8&#39;</span> <span class="op">&gt;</span>/etc/locale.conf</span></code></pre></div>
+<p>The changes will take effect after the next login.</p>
+<p>Setup system clock by running</p>
+<div class="sourceCode" id="cb20"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> ln <span class="at">-s</span> /usr/share/zoneinfo/<span class="op">&lt;</span>timezone<span class="op">&gt;</span> /etc/localtime</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> hwclock <span class="at">--systohc</span> <span class="at">--utc</span></span></code></pre></div>
+<p>Finally, we have to enable encryption in <code>mkinitcpio</code>
+hooks. Make sure that the line beginning with <code>HOOKS=</code> inside
+<code>/etc/mkinitcpio.conf</code> looks like this:</p>
+<div class="sourceCode" id="cb21"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="dt">HOOKS</span><span class="ot">=</span><span class="st">(base udev autodetect keyboard keymap consolefont modconf block lvm2 encrypt filesystems fsck)</span></span></code></pre></div>
+<p>and that the line beginning with <code>MODULES=</code> contains
+<code>ext4</code> in the parentheses. After that, run</p>
+<div class="sourceCode" id="cb22"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkinitcpio <span class="at">-p</span> linux</span></code></pre></div>
+<h1 id="user-management">User management</h1>
+<p>Here we change the root password and create a user with superuser
+permissions.</p>
+<div class="sourceCode" id="cb23"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> passwd</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> useradd <span class="at">-m</span> <span class="at">-G</span> wheel <span class="op">&lt;</span>username<span class="op">&gt;</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> passwd <span class="op">&lt;</span>username<span class="op">&gt;</span></span></code></pre></div>
+<p>Next, make members of the <code>wheel</code> group superusers.</p>
+<div class="sourceCode" id="cb24"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> EDITOR=vim visudo</span></code></pre></div>
+<p>and make sure that there is a line containing</p>
+<div class="sourceCode" id="cb25"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="dt">%wheel ALL</span><span class="ot">=</span><span class="st">(ALL:ALL) ALL</span></span></code></pre></div>
+<h1 id="bootloader-configuration">Bootloader configuration</h1>
+<p>We’ll refer to devices by UUIDs instead of bus names, because the
+device nodes may be added in arbitrary order if you have more disk
+controllers. Run</p>
+<div class="sourceCode" id="cb26"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> blkid</span></code></pre></div>
+<p>and look up the UUID corresponding to <code>/dev/sda3</code>. Then,
+make sure that the line starting with <code>GRUB_CMDLINE_LINUX=</code>
+inside <code>/etc/default/grub</code> looks like this:</p>
+<div class="sourceCode" id="cb27"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="dt">GRUB_CMDLINE_LINUX</span><span class="ot">=</span><span class="st">&quot;cryptdevice=UUID=&lt;uuid&gt;:vg0:allow-discards root=/dev/mapper/vg0-root&quot;</span></span></code></pre></div>
+<p>Install grub:</p>
+<div class="sourceCode" id="cb28"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> grub-install <span class="at">--target</span><span class="op">=</span>x86_64-efi <span class="at">--bootloader-id</span><span class="op">=</span>grub_uefi <span class="at">--recheck</span></span></code></pre></div>
+<p>Setup grub locale and generate the grub configuration file:</p>
+<div class="sourceCode" id="cb29"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> mkdir /boot/grub/locale</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> cp /usr/share/locale/en\@quot/LC_MESSAGES/grub.mo /boot/grub/locale/en.mo</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> grub-mkconfig <span class="at">-o</span> /boot/grub/grub.cfg</span></code></pre></div>
+<h1 id="finishing-up">Finishing up</h1>
+<p>Exit the system chroot, unmount all devices, reboot, and enjoy your
+new system.</p>
+<div class="sourceCode" id="cb30"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> exit</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> umount <span class="at">-R</span> /mnt</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> swapoff <span class="at">-a</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> reboot</span></code></pre></div>
+<h1 id="network-configuration-1">Network configuration</h1>
+<p>The full article comes from the amazing <a
+href="https://insanity.industries/post/simple-networking/">Insanity
+Industries</a>, so I’ll just summarize to keep the configuration
+handy.</p>
+<p>To configure wired networking, put the following inside
+<code>/etc/systemd/network/cable.network</code>:</p>
+<div class="sourceCode" id="cb31"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[Match]</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="dt">Name</span><span class="ot">=</span><span class="st">&lt;name of the wired network device&gt; &lt;second one if applicable&gt; [&lt;more ...&gt;]</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="kw">[Network]</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="dt">DHCP</span><span class="ot">=</span><span class="kw">yes</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="dt">IPv6PrivacyExtensions</span><span class="ot">=</span><span class="kw">true</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="kw">[DHCP]</span></span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a><span class="dt">Anonymize</span><span class="ot">=</span><span class="kw">true</span></span></code></pre></div>
+<p>Afterwards, run</p>
+<div class="sourceCode" id="cb32"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> systemctl enable <span class="at">--now</span> systemd-networkd.service</span></code></pre></div>
+<p>To configure wireless networking, put the following inside
+<code>/etc/iwd/main.conf</code>:</p>
+<div class="sourceCode" id="cb33"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[General]</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="dt">EnableNetworkConfiguration</span><span class="ot">=</span><span class="kw">true</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="dt">AddressRandomization</span><span class="ot">=</span><span class="st">once</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="kw">[Network]</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="dt">EnableIPv6</span><span class="ot">=</span><span class="kw">true</span></span></code></pre></div>
+<p>Next, configure <code>iwd</code> to start only after
+<code>udev</code> has finished renaming the network interfaces. Run</p>
+<div class="sourceCode" id="cb34"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> systemctl edit iwd.service</span></code></pre></div>
+<p>and enter</p>
+<pre class="systemd"><code>[Unit]
+Requires=sys-subsystem-net-devices-&lt;wireless-device&gt;.device
+After=sys-subsystem-net-devices-&lt;wireless-device&gt;.device</code></pre>
+<p>Afterwards, run</p>
+<div class="sourceCode" id="cb36"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> systemctl enable <span class="at">--now</span> iwd.service</span></code></pre></div>
+<p>To disable <code>iwd</code> when WiFi is not present, put the
+following inside /etc/udev/rules.d/wifi.rules`:</p>
+<div class="sourceCode" id="cb37"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="dt">SUBSYSTEM</span><span class="ot">=</span><span class="st">=&quot;rfkill&quot;, ENV{RFKILL_NAME}==&quot;phy0&quot;, ENV{RFKILL_TYPE}==&quot;wlan&quot;, ACTION==&quot;change&quot;, ENV{RFKILL_STATE}==&quot;1&quot;, RUN+=&quot;/usr/bin/systemctl --no-block start iwd.service&quot;</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="dt">SUBSYSTEM</span><span class="ot">=</span><span class="st">=&quot;rfkill&quot;, ENV{RFKILL_NAME}==&quot;phy0&quot;, ENV{RFKILL_TYPE}==&quot;wlan&quot;, ACTION==&quot;change&quot;, ENV{RFKILL_STATE}==&quot;0&quot;, RUN+=&quot;/usr/bin/systemctl --no-block stop iwd.service&quot;</span></span></code></pre></div>
+<p>Finally, to setup <code>systemd-resolved</code> as the DNS client,
+run</p>
+<div class="sourceCode" id="cb38"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> systemctl enable <span class="at">--now</span> systemd-resolved.service</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> ln <span class="at">-sf</span> /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf</span></code></pre></div>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

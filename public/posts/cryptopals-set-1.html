@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-07-05" />
+  <title>Cryptopals - Set 1</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Cryptopals - Set 1</h1>
+<p class="date">2026-07-05</p>
+</header>
+<p>Having worked in cybersecurity for some time now, I thought it might
+be a good idea to brush up on my cryptography knowledge. I don’t know
+any better resource to get hands on experience than the amazing <a
+href="https://cryptopals.com/">cryptopals crypto challenges</a>. It’s a
+set of progressively harder cryptographical problems where we implement
+real-world cryptosystems, play with them, explore their strengths and
+weaknesses, and ultimately break them.</p>
+<p>I actually attempted to solve them a few years ago, but only got to
+set 4 before finding something else to do and forgetting about it. This
+time I decided to document my progress - partly to take note of what
+I’ve learned, and partly to keep myself accountable.</p>
+<p>My implementation can be found on <a
+href="https://github.com/tomaskala/cryptopals">GitHub</a>. Overall, I’m
+aiming for readability rather than idiomatic Go. I mostly don’t bother
+with returning errors and instead panic whenever an assumption isn’t
+met. Similarly, I don’t mind allocating memory where a real
+implementation would accept a pre-allocated buffer.</p>
+<p>Because the first set serves as an introduction, there isn’t that
+much to learn from it, so this post is rather short. This will change in
+the upcoming sets once we get to break some actual cryptography!</p>
+<h1 id="lessons-learned">Lessons learned</h1>
+<p>This set is an introduction, so there aren’t that many.</p>
+<ul>
+<li>If you do anything involving cryptography, it’s good to get familiar
+with your language’s standard library. For example by doing the
+cryptopals challenges!</li>
+<li>Don’t use ciphers from ancient Rome (Challenge 03) or from the
+renaissance (Challenge 06).</li>
+<li>Don’t use block ciphers in the ECB mode, it can be trivially
+detected (Challenge 08).</li>
+</ul>
+<h1 id="challenge-01"><a
+href="https://cryptopals.com/sets/1/challenges/1">Challenge 01</a></h1>
+<p>I think the first challenge just wants us become familiar with our
+language’s standard library and how to call hex- and base64- decoding
+and encoding functions. It also reminds us to always perform all
+cryptographical operations on raw bytes instead of strings - we do not
+want any encoding to get in the way. From cryptography’s point of view,
+all data it operates on are just numerical values, and the fact that
+they can (sometimes) be interpreted as human-readable strings is just a
+coincidence.</p>
+<h1 id="challenge-02"><a
+href="https://cryptopals.com/sets/1/challenges/2">Challenge 02</a></h1>
+<p>The second challenge has us extend the XOR operation (acting on a
+pair of bytes) to work on same-length buffers.</p>
+<h1 id="challenge-03"><a
+href="https://cryptopals.com/sets/1/challenges/3">Challenge 03</a></h1>
+<p>The third challenge breaks the <a
+href="https://en.wikipedia.org/wiki/Caesar_cipher">Caesar cipher</a>,
+which simply XORs each byte of the plaintext with the same byte (the
+key). This is trivially broken using frequency analysis if we can guess
+what language the plaintext is written in.</p>
+<p>I downloaded Alice’s Adventures in Wonderland from Project Gutenberg,
+calculated a frequency map of each character, and used it to score each
+string obtained by XORing the ciphertext with a byte from the range
+0-255. The byte maximizing the score of the resulting plaintext is very
+likely the key.</p>
+<h1 id="challenge-04"><a
+href="https://cryptopals.com/sets/1/challenges/4">Challenge 04</a></h1>
+<p>The fourth challenge just has us apply the solution to the previous
+challenge to find out which string in a list was encrypted with the
+Caesar cipher. This is done by finding the highest-scored key for each
+one, and then from these, taking the highest-scored string. This assumes
+that there is only a single Caesar-encrypted string in the list, and
+that the highest score is always correct (that is, that the frequency
+map and scoring function are correct).</p>
+<h1 id="challenge-05"><a
+href="https://cryptopals.com/sets/1/challenges/5">Challenge 05</a></h1>
+<p>The fifth challenge extends the Caesar cipher into the <a
+href="https://en.wikipedia.org/wiki/Vigen%C3%A8re_cipher">Vigenère
+cipher</a>. The Vigenère cipher uses an entire string as the key,
+sliding it along the plaintext and XORing together bytes on
+corresponding positions. So far, we just encrypt a string given a key,
+but…</p>
+<h1 id="challenge-06"><a
+href="https://cryptopals.com/sets/1/challenges/6">Challenge 06</a></h1>
+<p>…the sixth challenge has us break the Vigenère cipher. This isn’t
+difficult, but it’s the first challenge that requires more than just a
+for loop. The solution works like this:</p>
+<ol type="1">
+<li><p>Determine the likely key size.</p>
+<p>We do this by considering all possible key size within reasonable
+bounds (the challenge suggests going between 2 and 40. Zero doesn’t make
+sense, and 1 would recover the Caesar cipher). For each candidate size,
+we take the two successive blocks and calculate their normalized Hamming
+distance. The size minimizing this distance is probably the correct
+one.</p>
+<p>This works because the Hamming distance of bytestrings <code>a</code>
+and <code>b</code> is calculated as the population count in
+<code>a XOR b</code>. Because both <code>plaintextA</code> and
+<code>plaintextB</code> were XORed with the same key, this becomes
+<code>a XOR b = (plaintextA XOR key) XOR (plaintextB XOR key) = (plaintextA XOR plaintextB) XOR (key XOR key) = plaintextA XOR plaintextB</code>
+because XORing anything with itself zeroes it out. The idea here is that
+when we have the correct key size, we are XORing together plaintext
+strings from (in this case) the English language. Because English
+doesn’t use all the characters randomly and instead exhibits structure,
+there will be matching characters which have zero Hamming distance,
+lowering the resulting score.</p>
+<p>We need to normalize the Hamming distance (divide by the candidate
+size), because without it, longer blocks would necessarily accumulate
+more differences than shorter ones. Dividing by the candidate size
+ensures that the number of differences remains unaffected by the block
+length considered.</p></li>
+<li><p>Transpose the ciphertext.</p>
+<p>This is a fancy way of saying that we assemble a block of bytes on
+positions 0, keysize, 2 x keysize, …, then 1, 1 + keysize, 1 + 2 x
+keysize, …, then 2, 2 + keysize, 2 + 2 x keysize, …, and so on.
+Schematically, we take the bytestring XORed with the repeating key
+<code>key</code>
+<code>abcdefghijklmnopqr  XOR  keykeykeykeykeykey</code> and transform
+it into blocks of the form
+<code>adgjmp &lt;- XORed with k  behknq &lt;- XORed with e  cfilor &lt;- XORed with y</code></p></li>
+<li><p>Solve as a sequence of Caesar ciphers.</p>
+<p>Because we know that all the bytes in a given column were encrypted
+by XORing with the same byte, we can find that byte by utilizing the
+solution to Challenge 03. This allows us to build the key independently
+byte by byte.</p></li>
+</ol>
+<p>The annoying thing is that the result is highly sensitive to the
+choice of block lengths in step 1. Even when my solution was correct, I
+had to play with the block size a bit to detect the correct key length,
+which affects the remainder of the procedure.</p>
+<h1 id="challenge-07"><a
+href="https://cryptopals.com/sets/1/challenges/7">Challenge 07</a></h1>
+<p>In the seventh challenge, we finally abandon character-based ciphers.
+Given our language’s AES implementation, we implement the simplest and
+the most broken mode of operation, the <a
+href="https://en.wikipedia.org/wiki/Block_cipher_mode_of_operation#Electronic_codebook_(ECB)">Electronic
+Code Book (ECB) mode</a>.</p>
+<p>A block cipher such as AES works on blocks of a particular size (for
+AES, this is 16 bytes). Given a block of bytes, the cipher will perform
+an operation (encryption or decryption) on this block and produce
+another block as the result. Because we are typically interested in
+working with inputs longer than the cipher’s block size, we need a way
+to extend the operation to longer inputs. A mode of operation describes
+how to repeatedly apply the cipher’s single block operation to inputs
+longer than the block size.</p>
+<p>There are a number of modes of operations, some of which we will
+explore in future challenges.</p>
+<p>ECB is the simplest possible method. We take the input bytestring,
+split it into blocks, apply the cipher on each block independently, and
+concatenate the result. For now, we only implement the decryption under
+this scheme. In the second challenge set, we will see that the ECB mode
+is completely broken and should never be used.</p>
+<p>One notable weakness is that by considering each block independently,
+the same plaintext blocks will always be encrypted to the same
+ciphertext blocks. This property gives rise to the famous <a
+href="https://words.filippo.io/the-ecb-penguin/">ECB penguin</a>.</p>
+<h1 id="challenge-08"><a
+href="https://cryptopals.com/sets/1/challenges/8">Challenge 08</a></h1>
+<p>In the last challenge of the first set, we are given a list of
+AES-encrypted ciphertexts and are asked to find which of them was
+encrypted using the ECB mode. Because the AES cipher has a block size of
+16 bytes, we split every ciphertext into 16-byte blocks and count how
+many times they occur in the ciphertext. The ciphertext where we observe
+a repeated block is the one encrypted using ECB.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

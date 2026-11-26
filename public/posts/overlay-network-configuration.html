@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2022-06-16" />
+  <title>Overlay Network Configuration</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Overlay Network Configuration</h1>
+<p class="date">2022-06-16</p>
+</header>
+<p>The next step in my nerdy networking hobby was to expand my [server
+configuration]({{&lt; ref “/posts/my-server-structure” &gt;}}) to allow
+remote access to my home network. Naturally, this involved setting up a
+VPN and some way to access it from outside the network, among other
+things.</p>
+<p>The motivation is to be able to access my NAS for backups and <a
+href="https://www.navidrome.org/">Navidrome</a> for playing my music
+collection remotely. In future, I’ll most likely include more
+services.</p>
+<p>I decided to go a step further and set up a kind of an <a
+href="https://en.wikipedia.org/wiki/Overlay_network">overlay
+network</a>. That way, all my devices will be able to talk to each other
+and to any device at home, regardless of where they are. In addition, I
+can grant access to my family members’ devices so that they can use any
+service the network provides, while being separable from my devices by
+putting them on different subnets.</p>
+<h1 id="connecting-to-the-home-network">Connecting to the home
+network</h1>
+<p>The first thing that needs to be addressed is how to actually access
+the home network. There are a few ways to achieve that:</p>
+<ul>
+<li><strong>Public IP address.</strong> My ISP actually does offer that,
+both IPv4 and IPv6! But you need to pay extra, and if I ever decided to
+change the ISP (or they changed their services), I would lose this
+option. More importantly, I didn’t feel like requesting a public IP
+address for something that’s essentially a playground.</li>
+<li><strong>Dynamic DNS.</strong> Another option is to reserve a
+subdomain of <a href="https://tomaskala.com">my domain</a> and to
+configure <a href="https://en.wikipedia.org/wiki/Dynamic_DNS">dynamic
+DNS</a> for that subdomain. My DNS provider allows that (how lucky I am
+with providers!), but this felt a bit too much like relying on external
+services only to connect to my home.</li>
+<li><strong>Connecting through another server.</strong> Finally, I
+settled on this solution. A WireGuard peer running at home will connect
+to my server, just like any other peer. Since WireGuard doesn’t
+distinguish between clients and servers (though the terminology often
+slips), all peers are equal. The server will take care of routing
+packets destined to the home network through the correct peer, which
+will act as a gateway.</li>
+</ul>
+<p>The gateway is, unsurprisingly, a Raspberry Pi. Normally, one would
+install WireGuard on their router, but I’m running a MikroTik device,
+and their RouterOS won’t support WireGuard until version 7 (which isn’t
+exactly stable at the time of writing).</p>
+<p>The Raspberry must be configured to act as a router. This means that
+IP forwarding must be enabled, and the correct firewall rules must be in
+place. This is similar to the server configuration described below.
+Furthermore, a keepalive setting is necessary to keep the NAT mapping
+open.</p>
+<p>In addition, the <code>AllowedIPs</code> section of all peers’
+WireGuard configs must be set to allow access to the entire private
+network range.</p>
+<h1 id="implementation">Implementation</h1>
+<p>The network configuration is implemented as a <a
+href="https://github.com/tomaskala/infra/blob/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e/roles/overlay_network/files/overlay-network.service">systemd
+service</a> running on my server. The service controls a <a
+href="https://github.com/tomaskala/infra/blob/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e/roles/overlay_network/files/overlay-network">shell
+script</a> that sets up the network components based on a configuration
+file described below. The script really only accepts two commands: one
+to set up the network, the other to tear it down.</p>
+<p>Because the script only sets up a couple of system options, a service
+isn’t strictly necessary. However, it provides me with more control over
+its runtime, allowing me to easily launch it on startup or stop when
+necessary. Such kind of service that only launches a particular program
+is known as a oneshot service.</p>
+<h1 id="network-structure">Network structure</h1>
+<p>The structure of the entire network is configured in a <a
+href="https://github.com/tomaskala/infra/blob/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e/roles/overlay_network/files/overlay-network.json">JSON
+file</a> that contains the IPv4 and IPv6 ranges of all subnets, IP
+addresses of the gateway, and local DNS entries. The control script uses
+<a href="https://stedolan.github.io/jq/">jq</a> to extract the
+individual entries.</p>
+<p>Schematically, the network looks like this:</p>
+<pre class="goat"><code>                     +-----------------+
+        +--------+ +-+ Internal subnet |
+        |        +-+ +-----------------+
+        | Server |
+        |        +-+ +-----------------+
+        +----+---+ +-+ Isolated subnet |
+             |       +-----------------+
+             |
+     +-------+------+
+     | Home gateway |
+     +-------+------+
+             |      
+      +------+------+
+      | Home subnet |
+      +-------------+</code></pre>
+<ul>
+<li>The <em>Internal subnet</em> contains my devices with full access to
+the entire network, including full tunneling.</li>
+<li>The <em>Isolated subnet</em> is reserved for devices of family
+members. These are trusted in the sense that they can access both the
+server and the home network. They cannot be configured for full
+tunneling, though (enforced by the firewall rules described below). This
+is so that I don’t get banned from my VPS provider for network activity
+beyond my control.</li>
+<li>The <em>Home gateway</em> is the Raspberry Pi connected to the
+server through the VPN.</li>
+<li>The <em>Home subnet</em> runs the services accessible from all
+devices in the network.</li>
+</ul>
+<h1 id="network-configuration-components">Network configuration
+components</h1>
+<p>The remainder of this posts describes what needs to be done to setup
+the network control on the server. The steps are performed in this order
+when starting, and in the reverse order when stopping the network
+service.</p>
+<h2 id="nftables-entries">Nftables entries</h2>
+<p>First, nftables must be configured in the following way (in addition
+to the already configured rules; input to the server is already allowed
+from the WireGuard interface).</p>
+<ul>
+<li>Allow forwarding packets from <em>Internal subnet</em> to the
+Internet.</li>
+<li>Allow forwarding packets from <em>Internal subnet</em> back to
+<em>Internal subnet</em>.</li>
+<li>Allow forwarding packets from <em>Isolated subnet</em> back to
+<em>Isolated subnet</em>.</li>
+<li>Allow forwarding packets from the WireGuard interface to the
+<em>Home subnet</em>.</li>
+<li>Drop everything else.</li>
+</ul>
+<p>I tried a few different ways, and eventually settled on
+pre-configuring empty sets of IP addresses and address ranges, and the
+above forwarding rules. The network control script then simply fills the
+sets with the correct entries when starting the service, and flushes
+them when stopping it.</p>
+<h2 id="local-dns">Local DNS</h2>
+<p>The next step is to configure the Unbound resolver to resolve local
+domains to the correct IP addresses. This is done by creating a file
+with the local DNS records inside the
+<code>/etc/unbound/unbound.conf.d</code> directory, whose content is set
+to be automatically included in my <a
+href="https://github.com/tomaskala/infra/blob/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e/roles/unbound/templates/unbound.conf.j2">Unbound
+config</a>.</p>
+<p>There’s an unfortunate situation around TLS certificates. Modern
+browsers sound all kinds of alarms when they access a domain with no
+certificate configured, regardless of whether the IP address is in an <a
+href="https://www.rfc-editor.org/rfc/rfc1918">RFC 1918</a>-reserved
+range or not.</p>
+<p>Of course, a TLS certificate for a site only accessible by trusted
+computers in a home network or through a VPN is hardly necessary, but
+tell that to the browsers. Naturally, it’s not possible to obtain a
+Let’s Encrypt certificate for a private IP address. Using a self-signed
+certificate is of no help, because then the browsers just complain about
+it being untrusted.</p>
+<p>I could reserve a special subdomain of my domain for the home
+network, get a Let’s Encrypt certificate for that, and enjoy my
+complaint-free web browsing experience. My domain is a bit too long as
+it is, though, and going through this hassle only to make browsers happy
+is not worth it.</p>
+<p>In the end, I simply didn’t configure any certificate at all and I
+hope that the HTTPS everywhere Firefox mode won’t become mandatory. In
+turn, this allows me to use the reserved <a
+href="https://datatracker.ietf.org/doc/html/rfc8375">.home.arpa</a>
+domain. I saw that people often use the <code>.local</code> domain, but
+that’s actually <a
+href="https://www.ctrl.blog/entry/homenet-domain-name.html">reserved for
+mDNS</a>.</p>
+<h2 id="ip-forwarding">IP forwarding</h2>
+<p>This step simply enables IPv4 and IPv6 forwarding by setting the
+<code>net.ipv4.ip_forward</code> and
+<code>net.ipv6.conf.all.forwarding</code> kernel parameters using the
+<code>sysctl</code> utility.</p>
+<h2 id="ip-routes">IP routes</h2>
+<p>Finally, IP routes are set so that all packets for the home subnet
+are routed via the home gateway.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

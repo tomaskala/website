@@ -1,8 +1,0 @@
-baseURL = "https://tomaskala.com/"
-locale = "en-us"
-title = "Tomas Kala"
-enableRobotsTXT = true
-
-[taxonomies]
-tag = "tags"
-category = "categories"

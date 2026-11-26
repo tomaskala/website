@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2023-06-26" />
+  <title>Disabling Old NFS Versions on Synology NAS Devices</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Disabling Old NFS Versions on Synology NAS
+Devices</h1>
+<p class="date">2023-06-26</p>
+</header>
+<p>I have a Synology NAS device at home that contains, among others, my
+music collection. To be able to play it remotely, I have the wonderful
+<a href="https://www.navidrome.org/">Navidrome</a> service running on a
+Raspberry Pi that accesses the music directory over NFS.</p>
+<p>Naturally, I want to run the most-recent version of the NFS protocol
+(that is, NFSv4.1). Not only is it more performant and comes with
+mandatory security settings, the server also uses only a single port
+(TCP &amp; UDP 2049 by default). The previous versions required <a
+href="https://serverfault.com/questions/1015970/is-rpcbind-needed-for-an-nfs-client">at
+least 2 other services</a>.</p>
+<p>Synology configuration allows one to configure the <em>maximum</em>
+NFS protocol version, as seen in the image below.</p>
+<figure>
+<img src="/static/images/synology_nfs_configuration.jpg"
+alt="Synology NFS configuration" />
+<figcaption aria-hidden="true">Synology NFS configuration</figcaption>
+</figure>
+<p>There seems to be no way to disable the older version though? No luck
+in the “Advanced” section either.</p>
+<figure>
+<img src="/static/images/synology_nfs_advanced_configuration.jpg"
+alt="Synology advanced NFS configuration" />
+<figcaption aria-hidden="true">Synology advanced NFS
+configuration</figcaption>
+</figure>
+<p>Let’s try the manual way. SSH into the NAS and look for an NFS
+configuration file under <code>/etc/</code>.</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> ssh admin@nas.home.arpa</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">admin@nas:/$</span> find /etc <span class="at">-name</span> <span class="st">&#39;*nfs*&#39;</span> <span class="dv">2</span><span class="op">&gt;</span>/dev/null</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">/etc/nfs</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">/etc/nfs/syno_nfs_conf</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">/etc/systemd/system/multi-user.target.wants/nfs-server.service</span></span></code></pre></div>
+<p>Ah! Let’s see what’s inside <code>/etc/nfs/syno_nfs_conf</code>.</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">admin@nas:/$</span> cat /etc/nfs/syno_nfs_conf</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="va">udp_read_size</span><span class="op">=</span>8192</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="va">udp_write_size</span><span class="op">=</span>8192</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="va">nfsv4_enable</span><span class="op">=</span>yes</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="va">nfs_unix_pri_enable</span><span class="op">=</span>1</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="va">nfs_custom_port_enable</span><span class="op">=</span>no</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="va">statd_port</span><span class="op">=</span>0</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="va">nlm_port</span><span class="op">=</span>0</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="va">nfs_minor_ver_enable</span><span class="op">=</span>1</span></code></pre></div>
+<p>Disappointing; that only contains the options we saw are configurable
+from the GUI. Let’s look further among the running services. Luckily,
+they stuffed systemd into that thing.</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">admin@nas:/$</span> systemctl list-units <span class="kw">|</span> <span class="fu">grep</span> nfs</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">...</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="ex">nfs-server.service</span>  loaded active exited  NFS server and services</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="ex">...</span></span></code></pre></div>
+<p>We only care about the server, so I’ve omitted the other services we
+found. Let’s see what the service actually executes:</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">admin@nas:/$</span> systemctl cat nfs-server.service <span class="kw">|</span> <span class="fu">grep</span> ExecStart</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="va">ExecStartPre</span><span class="op">=</span>/usr/syno/lib/systemd/scripts/nfsd.sh <span class="ex">pre-start</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="va">ExecStart</span><span class="op">=</span>/usr/syno/lib/systemd/scripts/nfsd.sh <span class="ex">start</span></span></code></pre></div>
+<p>Both the <code>ExecStartPre</code> and <code>ExecStart</code> options
+run the same script, just with different parameters. The
+<code>pre-start</code> section only updates the table of NFS-accessible
+file systems:</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">...</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pre-start</span><span class="er">)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="ex">/usr/sbin/exportfs</span> <span class="at">-r</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">exit</span> 0</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kw">;;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="ex">...</span></span></code></pre></div>
+<p>The <code>start</code> section is more interesting, though. It ends
+with</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">/usr/sbin/nfsd</span> <span class="va">$Version</span> <span class="va">$N</span> <span class="at">-u</span></span></code></pre></div>
+<p>(note the unquoted variables). The <code>Version</code> variable is
+originally defined as</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="va">Version</span><span class="op">=</span><span class="st">&quot;-V 2 -V 3 -V 4&quot;</span></span></code></pre></div>
+<p>and later updated based on whether NFSv4 and NFSv4.1 are enabled or
+not. From that, we see two things:</p>
+<ol type="1">
+<li>It’s enough to edit this variable to only contain
+<code>-V 4.1</code> <em>just</em> before it’s passed to
+<code>/usr/sbin/nfsd</code>.</li>
+<li>Synology should really learn about Bash arrays and how they can be
+used to pass around arguments, rather than passing them in an unquoted
+string. Yes, the script is executed through Bash and not the default
+<code>ash</code> shell, as it begins with <code>#!/bin/bash</code>. The
+shebang should really be <code>/usr/bin/env bash</code> for maximum
+portability, by the way.</li>
+</ol>
+<p>The file is only writable by the root user, so it must be edited as
+such. The only issue is that the change might get lost after the next
+update, so I’ll have to check again. I <em>could</em> make the file
+immutable by</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">admin@nas:/$</span> sudo chattr +i /usr/syno/lib/systemd/scripts/nfsd.sh</span></code></pre></div>
+<p>but that doesn’t sound like a great idea.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

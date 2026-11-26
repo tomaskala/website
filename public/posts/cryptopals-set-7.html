@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-09-20" />
+  <title>Cryptopals - Set 7</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Cryptopals - Set 7</h1>
+<p class="date">2026-09-20</p>
+</header>
+<p>TODO: Introduction</p>
+<p>As always, my implementation can be found on <a
+href="https://github.com/tomaskala/cryptopals">GitHub</a>.</p>
+<h1 id="lessons-learned">Lessons learned</h1>
+<ul>
+<li>When CBC-MAC is used, the IV must remain fixed. If you allow the
+attacker to control the IV, they gain full control over the first block
+of the message (<a
+href="#challenge-49httpscryptopalscomsets7challenges49">Challenge 49</a>
+Part 1).</li>
+<li>CBC-MAC is vulnerable to length-extension attacks (<a
+href="#challenge-49httpscryptopalscomsets7challenges49">Challenge 49</a>
+Part 2).</li>
+<li>Cryptographic hash functions and MACs serve entirely different
+purposes. Using one in place of the other is a very bad idea (<a
+href="#challenge-50httpscryptopalscomsets7challenges50">Challenge
+50</a>).</li>
+<li>Compressing a plaintext before encrypting it sounds like a good
+idea, but it can actually leak information, enabling an attacker to
+discover a piece of the plaintext under certain scenarios. See the <a
+href="https://en.wikipedia.org/wiki/CRIME">CRIME</a> and <a
+href="https://en.wikipedia.org/wiki/BREACH">BREACH</a> attacks (<a
+href="#challenge-51httpscryptopalscomsets7challenges51">Challenge
+51</a>).</li>
+</ul>
+<h1 id="challenge-49"><a
+href="https://cryptopals.com/sets/7/challenges/49">Challenge 49</a></h1>
+<p>The challenge focuses on CBC-MAC, a way to use block encryption in
+the CBC mode as a keyed hash algorithm. It works like this:</p>
+<ol type="1">
+<li>Take the plaintext P.</li>
+<li>Encrypt P under CBC with the key K, yielding a ciphertext C.</li>
+<li>Keep only the last ciphertext block which is the MAC.</li>
+</ol>
+<p>The challenge has two parts in which we explore some of the CBC-MAC
+vulnerabilities.</p>
+<h2 id="part-1-attacker-controlled-iv">Part 1: Attacker-controlled
+IV</h2>
+<p>Suppose that a banking application communicates with a backend by
+sending transactions of the form</p>
+<pre><code>message || IV || MAC</code></pre>
+<p>The message looks like</p>
+<pre><code>from=&lt;sender-ID&gt;&amp;to=&lt;recipient-ID&gt;&amp;amount=&lt;number&gt;</code></pre>
+<p>Assume that the message is properly URL-encoded, so that no special
+characters may appear in the user-provided values. The client and the
+server have a previously agreed-upon key K that they use for signing and
+verification. The server exposes two endpoints:</p>
+<ol type="1">
+<li><code>submit(recipientID, amount)</code>: An authenticated user
+submits a recipient ID and an amount, and gets back a transaction of the
+form above with <code>sender-ID</code> equal to the user’s account. That
+is, the user can (obviously) only initiate transactions from their own
+account.</li>
+<li><code>validate(transaction)</code>: The server accepts a transaction
+of the form <code>message || IV || MAC</code>. If the signature is
+correct, it performs the transaction. Otherwise, it rejects it with an
+error.</li>
+</ol>
+<p>In this part of the challenge, the <code>submit</code> endpoint
+generates a per-message IV and sends it along with the transaction. This
+is a problem, because by giving the attacker control over the IV, they
+can fully control the first block of the message. Posing as the
+attacker, we will use this to forge a transaction that will transfer
+$1,000,000 from a victim’s account to ours. The attack works if all user
+IDs have the same length. These would typically be database IDs where
+this property holds; I will use the strings <code>attckr</code> and
+<code>victim</code> for readability.</p>
+<p>We start by calling the <code>submit</code> endpoint as expected with
+our account ID and the expected amount:
+<code>submit("attckr", 1000000)</code>. This gives us a transaction in
+the following form (assuming AES-CBC, so the key, IV and MAC are all 16
+bytes long:</p>
+<pre><code>from=attckr&amp;to=attckr&amp;amount=1000000 || IV || MAC</code></pre>
+<p>As a reminder, AES-CBC works like this:</p>
+<pre><code>C_0 = IV
+C_i = AES(P_i XOR C_(i-1))</code></pre>
+<p>That is, every plaintext block is XORed with the preceding ciphertext
+block before encrypting, with the IV used for the first block. The MAC
+then becomes the last ciphertext block <code>C_n</code>.</p>
+<p>We will craft a new transaction where we substitute the
+<code>from</code> account to the victim. By itself, this would fail the
+signature validation, because the message has changed from the one that
+was signed. However, because we are in control of the IV, we can tweak
+it enough to cancel out our edits to the message, yielding the same MAC
+as before. The transaction we craft is therefore</p>
+<pre><code>from=victim&amp;to=attckr&amp;amount=1000000 || IV&#39; || MAC</code></pre>
+<p>The tampered IV’ is created by XORing together the bytes of the
+original IV, the attacker ID and the victim ID on the positions
+corresponding to the ID in the message:</p>
+<pre><code>first block: from=victim&amp;to=a
+         IV: abcdefghijklmnop
+-----------------------------
+        IV&#39;: abcdeXXXXXXlmnop
+
+where XXXXX = fghijk XOR attckr XOR victim</code></pre>
+<p>The MAC calculation then proceeds as</p>
+<pre><code>C_0 = abcdeXXXXXXlmnop
+C_1 = AES(from=victim&amp;to=a XOR abcdeXXXXXXlmnop)</code></pre>
+<p>XORing together <code>victim</code> with
+<code>XXXXXX = fghijk XOR attckr XOR victim</code> cancels out the
+<code>victim</code> bit, leaving in place <code>fghijl XOR attckr</code>
+exactly as if validating the original message block
+<code>from=attckr&amp;to=a</code> for which the MAC is valid.</p>
+<p>Leaving the IV in control of the attacker gives them full control
+over the first block, so when CBC-MAC is used, the IV must remain fixed.
+This doesn’t correct all CBC-MAC vulnerabilities though, as part 2 shows
+us.</p>
+<h2 id="part-2-length-extension-attack">Part 2: Length-extension
+attack</h2>
+<p>Clearly, giving the attacker control over the IV is a bad idea, so we
+fix it to all zeroes. CBC-MAC is still vulnerable to a length extension
+attack though, which we will now exploit. The transaction system from
+part 1 now processes several transactions from the same account in a
+single message for efficiency. The transaction now looks like this:</p>
+<pre><code>from=&lt;sender-ID&gt;&amp;tx_list=&lt;transaction-list&gt; || MAC</code></pre>
+<p>The transaction list consists of semicolon-separated pairs
+<code>&lt;recipient-id&gt;:&lt;amount&gt;</code>. The entire message is
+also URL-encoded, meaning that the semicolons and colons are replaced by
+their escaped representations. For example, a message sending $1000 to
+<code>rec1</code> and $2000 to <code>rec2</code> from <code>sndr</code>
+would be encoded as</p>
+<pre><code>from=sndr&amp;tx_list=rec1%3A1000%3Brec2%3A2000 || MAC</code></pre>
+<p>The setting is the same as before. We as an attacker have captured
+the message above and want to change it to get some free money.
+Specifically, we want to append <code>;atck:100000</code> (before
+URL-encoding) and tamper the message enough to make the MAC validate.
+All we have access to is the captured message and an endpoint that can
+construct a similar message from our own account. That is, for an
+arbitrary transaction list, we can construct a message</p>
+<pre><code>from=atck&amp;tx_list=&lt;transaction-list&gt; || MAC</code></pre>
+<p>Note that the beginning of the message is fixed - we can (of course)
+only send money from our own account.</p>
+<p>Here’s some ASCII art showing what we have captured on the left, and
+what we would like to append on the right.</p>
+<pre><code>from=sndr&amp;tx_lis t=rec1%3A1000%3B rec2%3A2000PPPPP │ | ----glue---- | %3Batck%3A100000 ◄─── payload
+           │                │                │     │            │                │                 
+           ▼                ▼                ▼     │            ▼                ▼                 
+  IV=0 ─► XOR    ┌───────► XOR    ┌───────► XOR    │ ┌───────► XOR    ┌───────► XOR                
+           │     │          │     │          │     │ │          │     │          │                 
+           ▼     │          ▼     │          ▼     │ │          ▼     │          ▼                 
+     K ─► AES ───┘    K ─► AES ───┘    K ─► AES ───┼─┘    K ─► AES ───┘    K ─► AES                
+                                             │     │                             │                 
+                                             ▼     │                             ▼                 
+                                            MAC    │                            MAC&#39;</code></pre>
+<p>The five <code>P</code> characters at the end of the last captured
+block is the padding, itself not a part of the captured message. The
+<code>glue</code> block is there to ensure our message aligns on a block
+boundary, and its value is entirely arbitrary. We see from the diagram
+that the way to calculate <code>MAC'</code> (the hash we want) is</p>
+<pre><code>MAC&#39; = AES(payload XOR AES(glue XOR MAC))</code></pre>
+<p>We cannot directly calculate this, because we don’t know the
+encryption key <code>K</code>. The challenge mentions that the attack
+would be much easier if we had full control over the first block
+returned from the client endpoint, so let’s try that. We could then
+construct a message like this:</p>
+<pre><code>| -- block1 -- | %3Batck%3A100000 ◄─── payload
+           │                │                 
+           ▼                ▼                 
+  IV=0 ─► XOR    ┌───────► XOR                
+           │     │          │                 
+           ▼     │          ▼                 
+     K ─► AES ───┘    K ─► AES                
+                            │                 
+                            ▼                 
+                           MAC&#39;&#39;</code></pre>
+<p>Its MAC is calculated as</p>
+<pre><code>MAC&#39;&#39; = AES(payload XOR AES(block1 XOR IV)) = AES(payload XOR AES(block1 XOR 0)) = AES(payload XOR AES(block1))</code></pre>
+<p>By comparing the equations for <code>MAC'</code> and
+<code>MAC''</code>, we see that by setting
+<code>block1 := glue XOR MAC</code>, we calculate <code>MAC'</code>,
+which is what we wanted all along.</p>
+<p>There are two problems with this:</p>
+<ol type="1">
+<li>We don’t have control over the first block, it’s always fixed to
+<code>from=atck%tx_lis</code>.</li>
+<li>Even if we did, the second block wouldn’t be equal to our payload.
+At best, it would be <code>t=atck%3A100000</code>. It’s missing the
+URL-encoded semicolon (<code>%3B</code>) to separate our payload from
+the legitimate message.</li>
+</ol>
+<p>Problem 1 actually helps us. Because the first block is fixed, we can
+revert the equation for <code>block1</code> and calculate the value for
+<code>glue</code>:</p>
+<pre><code>block1 := glue XOR MAC &lt;=&gt; glue := block1 XOR MAC</code></pre>
+<p>We will circumvent problem 2 by sending two recipients, which will
+ensure a semicolon is present:</p>
+<pre><code>message := client([{&quot;recipient&quot;: &quot;atck&quot;, &quot;amount&quot;: 1}, {&quot;recipient&quot;: &quot;atck&quot;, &quot;amount&quot;: 100000}])</code></pre>
+<p>This will result in a message like</p>
+<pre><code>block1           block2           block3
+from=atck%tx_lis t=atck%3A1%3Batc k%3A100000</code></pre>
+<p>Putting it all together, we need to craft a message like this:</p>
+<pre><code>|---------- captured message + padding ----------| |-- client endpoint message -|
+from=sndr&amp;tx_lis t=rec1%3A1000%3B rec2%3A2000PPPPP (block1 XOR MAC) block2 block3 || MAC&#39;&#39;</code></pre>
+<p>Here <code>MAC</code> comes from the initial message we captured and
+<code>MAC''</code> comes from the attacker’s query to the client
+endpoint.</p>
+<p>This challenge took me a while, the whole process is pretty
+convoluted. The success of this attack depends on the server
+implementation. The padding that has to be included in the tampered
+message might trigger an error, but the server might also be benevolent
+and just skip entries it cannot successively parse. This was the same
+back in the SHA-1 length extension attack in <a
+href="/posts/cryptopals-set-4">Set 4</a>.</p>
+<h1 id="challenge-50"><a
+href="https://cryptopals.com/sets/7/challenges/50">Challenge 50</a></h1>
+<p>This challenge focuses on the difference between cryptographic hash
+functions and MACs, specifically between the guarantees they provide. In
+short:</p>
+<ul>
+<li>Cryptographic hash functions are public (i.e., there’s no secret key
+involved) that are collision-resistant. It is very hard to find two
+different strings that hash to the same value.</li>
+<li>MACs are keyed functions that provide message unforgeability. As
+long as the key is secret, it is very hard to create a valid signature
+for a message.</li>
+</ul>
+<p>CBC-MAC is (as the name suggests) a MAC function but not a
+cryptographic hash function. We will demonstrate this by creating a
+valid string that hashes to a given value.</p>
+<p>We are given this snippet of JavaScript:</p>
+<pre><code>alert(&#39;MZA who was that?&#39;);\n</code></pre>
+<p>It hashes to <code>296b8d7cb78a243dda4d0a61d33bbdd1</code> under
+CBC-MAC with the key <code>YELLOW SUBMARINE</code> and an all-zero IV.
+Our goal is to create a different JavaScript snippet that alerts
+<code>Ayo, the Wu is back!</code> and hashes to the same value.</p>
+<p>Basically we need to take the string
+<code>alert('Ayo, the Wu is back!');</code> and tweak it enough to make
+it hash to the correct while while ensuring it remains a valid
+JavaScript snippet. The easiest way is to append a JS comment and hide
+all the tampering in there.</p>
+<p>Schematically, what we will build is something like this:</p>
+<pre><code>   p1                  p2                                        p3         p4              
+ | alert(&#39;Ayo, the | | Wu is back!&#39;);/* | | PPPPPPPPPPPPPPPP | | &lt;glue&gt; | | **************/P |
+          │                  │                    │                │              │        
+          ▼                  ▼                    ▼                ▼              ▼        
+ IV=0 ─► XOR       ┌──────► XOR        ┌───────► XOR       ┌────► XOR     ┌────► XOR       
+          │        │         │         │          │        │       │      │       │        
+          ▼        │         ▼         │          ▼        │       ▼      │       ▼        
+    K ─► AES ──────┘   K ─► AES ───────┘    K ─► AES ──────┘ K ─► AES ────┘ K ─► AES       
+                                                  │                               │        
+                                                  ▼                               ▼        
+                                                  c                               m</code></pre>
+<p>The blocks <code>p1</code> and <code>p2</code> hold the message we
+want to create and open a comment to hide the tampering in. Because
+<code>p2</code> ends exactly on a block boundary, a full padding block
+follows. Then block <code>p3</code> will contain some garbage bytes (to
+be determined) that ensure the hash is correct, and <code>p4</code> ends
+the comment. Note that <code>p4</code> is one byte shorter than the
+block size to ensure that it is the last block; if we added one more
+asterisk, it would have to follow with one full block of padding, which
+we don’t want. We also denote the hash of the padded message by
+<code>c</code>, and the full hash by <code>m</code>. We want
+<code>m</code> to be equal to the provided hash
+<code>296b8d7cb78a243dda4d0a61d33bbdd1</code>.</p>
+<p>Written out, <code>m</code> is calculated as</p>
+<pre><code>m = E_K(p4 XOR E_K(p3 XOR c))</code></pre>
+<p>Here <code>E_K</code> denotes AES encryption under the key
+<code>K</code>. Denoting the corresponding decryption operation by
+<code>D_K</code>, we can solve this equation for <code>p3</code> and
+obtain exactly the form we need to set it to:</p>
+<pre><code>p3 = c XOR D_K(p4 XOR D_K(m))</code></pre>
+<p>The full message is then</p>
+<pre><code>alert(&#39;Ayo, the Wu is back!&#39;);/* || &lt;padding&gt; || p3 || p4</code></pre>
+<h1 id="challenge-51"><a
+href="https://cryptopals.com/sets/7/challenges/51">Challenge 51</a></h1>
+<p>This challenge models the <a
+href="https://en.wikipedia.org/wiki/CRIME">CRIME</a> security
+vulnerability in TLS, in which a compression side channel is opened that
+leaks information about secret cookies. If an attacker recovers an
+authentication cookie, they can steal the user session and impersonate
+them.</p>
+<p>The attacker must be capable of two things in order to successfully
+launch the attack:</p>
+<ol type="1">
+<li>Inject chosen plaintext: The attacker can input arbitrary data on
+behalf of the user into a request. They will use it to take more and
+more accurate guesses about what the secret cookie’s value is.</li>
+<li>Observe the size of the compressed and encrypted request: The
+attacker can measure how well their injected data compressed, and use
+that to improve their cookie guess.</li>
+</ol>
+<p>In practice, the attacker manipulates the victim’s browser into
+sending a request with the attacker-controlled payload attached, for
+example using JavaScript or even an HTML tag. Because the victim’s
+browser sends the request, the correct cookie gets automatically
+attached. The attacker then just passively observes the request size and
+infers the cookie from that.</p>
+<p>For a concrete example, suppose that the user’s request looks like
+this:</p>
+<pre><code>POST / HTTP/1.1
+Host: hapless.com
+Cookie: sessionid=TmV2ZXIgcmV2ZWFsIHRoZSBXdS1UYW5nIFNlY3JldCE=
+Content-Length: len(&lt;payload&gt;)
+&lt;payload&gt;</code></pre>
+<p>where <code>&lt;payload&gt;</code> is attacker-controlled. This
+request is first compressed and then encrypted by the TLS protocol
+before being sent to the user.</p>
+<p>If an attacker submits a payload of <code>Cookie: sessionid=T</code>,
+it should compress somewhat better than
+<code>Cookie: sessionid=S</code>, because it’s a substring of what has
+actually appeared in the response already. The compression algorithm can
+just replace it with a back-reference to a string already occurring in
+the response. As such, the response length of a prefix of the true
+cookie will compress better than when an invalid cookie value is
+inputted. That’s the whole idea of the attack.</p>
+<p>The challenge has two parts. The first one utilizes a stream cipher
+for encryption, and the second makes the attack a bit more difficult by
+switching to a block cipher. Let’s see both.</p>
+<h2 id="stream-cipher">Stream cipher</h2>
+<p>In this scenario, the server returns a response using this
+endpoint:</p>
+<pre><code>oracle(request):
+  key := random bytes
+  nonce := random bytes
+  return aes-ctr(compress(format-request(request)), key, nonce)</code></pre>
+<p>The attacker can’t just start trying out all bytes and hope to match
+the cookie, because if they happened to pass, say, <code>ess</code>, it
+would match in both <code>hapless.com</code> and in
+<code>sessionid</code>. The compression algorithm would replace the
+string with a back-reference, and then either <code>ess.</code> or
+<code>essi</code> would appear to be valid cookie values. Instead, the
+attacker must anchor the payload to the correct place by starting with a
+prefix known to match the cookie. I went with
+<code>Cookie: sessionid=</code>.</p>
+<p>The attack proceeds by iteratively trying out all 256 possible bytes,
+appending them to the anchor, and querying the oracle. The byte
+minimizing the response length is the correct one, so it gets appended
+to the recovered cookie, and we proceed with the next byte. The
+iteration stops once we reach a newline separator.</p>
+<h2 id="block-cipher">Block cipher</h2>
+<p>The endpoint now changes to</p>
+<pre><code>oracle(request):
+  key := random bytes
+  iv := random bytes
+  return aes-cbc(pad(compress(format-request(request))), key, iv)</code></pre>
+<p>Using a block cipher makes the attack slightly more complicated,
+because the padding messes up our size measurements. Even if we manage
+to save 1 byte by taking the correct guess and compressing it, the
+result will still have the same length, because it will be padded to the
+same multiple of 16 bytes as a wrong guess would. The only exception is
+one byte below the block boundary. A wrong guess there will exactly
+match it, so another full block of padding is needed. On the other hand,
+a correct guess will compress perfectly, requiring only a single byte of
+padding to be added.</p>
+<p>We keep prepending an increasing number of random bytes to the
+payload; these should compress poorly and as such each add one to the
+compressed length. Eventually they will push the payload one byte below
+the block boundary where our correct guess results in a shorted
+payload.</p>
+<h1 id="challenge-52"><a
+href="https://cryptopals.com/sets/7/challenges/52">Challenge 52</a></h1>
+<h1 id="challenge-53"><a
+href="https://cryptopals.com/sets/7/challenges/53">Challenge 53</a></h1>
+<h1 id="challenge-54"><a
+href="https://cryptopals.com/sets/7/challenges/54">Challenge 54</a></h1>
+<h1 id="challenge-55"><a
+href="https://cryptopals.com/sets/7/challenges/55">Challenge 55</a></h1>
+<h1 id="challenge-56"><a
+href="https://cryptopals.com/sets/7/challenges/56">Challenge 56</a></h1>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2023-07-19" />
+  <title>A Reasonably Secure Linux Laptop</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">A Reasonably Secure Linux Laptop</h1>
+<p class="date">2023-07-19</p>
+</header>
+<p>Recently, my laptop died. To setup a new one, I wanted to play with
+the security settings a bit, and learn some stuff along the way. I had
+used full-disk encryption on the old laptop, but that was mostly taken
+from someone else’s configuration, and I barely understood the details
+when I had set that up. This time, I wanted to do this right.</p>
+<p>I put together a list of things I wanted…</p>
+<ul>
+<li>Full-disk encryption using LUKS2</li>
+<li>Storing the encryption keys on the TPM chip</li>
+<li>Secure boot</li>
+<li>systemd-boot (this has nothing to do with security, but systemd-boot
+is much more light-weight than GRUB)</li>
+<li>Password-protected firmware (this is necessary for secure boot to
+make sense, otherwise, I could just enter setup and disable secure boot
+entirely)</li>
+</ul>
+<p>…and spent the following several days reading the Arch wiki, various
+blog posts, and random pieces of documentation. Most of these settings
+are for fun, since my only threat model is protecting my data in case of
+laptop theft; I don’t really have to worry about evil maids sneaking up
+to my hotel room.</p>
+<p>I had originally wanted to also encrypt the boot partition, but
+that’s only supported by GRUB, and GRUB in turn only fully supports
+LUKS1. That is, there is some preliminary support for LUKS2, but not for
+the Argon 2 key derivation function.</p>
+<p>In the end, the <a
+href="https://wiki.archlinux.org/title/Dm-crypt/Encrypting_an_entire_system#Simple_encrypted_root_with_TPM2_and_Secure_Boot">Simple
+encrypted root with TPM2 and Secure Boot</a> section on the Arch wiki
+proved the most useful, as it described pretty much the same setup that
+I had in mind. There are a few tweaks I had to make, but all in all, it
+was a surprisingly smooth process.</p>
+<ul>
+<li><p>I’m using <code>systemd-boot-update.service</code> to
+automatically update systemd-boot after booting if necessary. I was
+wondering how that plays along with <code>sbctl</code> to automatically
+sign the bootloader after the update. The issue is that, by default,
+<code>sbctl</code> would re-sign the bootloader upon <code>pacman</code>
+update, but that only updates the systemd-boot <em>installer</em>.
+systemd-boot itself would only be updated after the next boot, and that
+way left unsigned.</p>
+<p><a
+href="https://wiki.archlinux.org/title/Unified_Extensible_Firmware_Interface/Secure_Boot#Automatic_signing_with_the_pacman_hook">The
+documentation literally states</a> the exact command needed to ensure
+that the bootloader gets signed, but it took me a while to realize that
+<code>sbctl</code> saves the output file in its DB and provides it to
+its pacman hook.</p></li>
+<li><p>Since the LUKS key is bound to the TPM PCR 7 (holding the secure
+boot state), whenever secure boot status is changed, the key gets
+invalidated. In other words, once I enabled secure boot, I had to
+manually type the excruciatingly long recovery key instead of having TPM
+unlock the drive for me. What’s needed is to wipe the current key from
+the TPM slot, and enroll a new key. This is done using the following
+command</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">$</span> systemd-cryptenroll /dev/sda1 <span class="at">--wipe-slot</span><span class="op">=</span>tpm2 <span class="at">--tpm2-device</span><span class="op">=</span>auto</span></code></pre></div>
+<p>(replace <code>/dev/sda1</code> by your LUKS partition).</p></li>
+</ul>
+<p>Thanks to storing the LUKS key in the TPM chip, there is no need to
+enter a passphrase, and the drive unlocks automatically. It did seem a
+little off at first, like I was losing some degree of security. I had to
+convince myself that it’s OK:</p>
+<ul>
+<li>It’s still necessary to enter a login password to, well, log in.
+That way, assuming a reasonable password choice, the laptop is still
+locked to outsiders.</li>
+<li>Since the TPM is on the motherboard, removing the drive and putting
+it into another machine cannot lead to the drive getting unlocked.</li>
+<li>Since the firmware is password-protected, it’s not possible to boot
+from another medium to analyze the drive or tamper with the system.
+<ul>
+<li>The former is also impossible due to full-disk encryption.</li>
+<li>The latter is likewise impossible due to secure boot.</li>
+</ul></li>
+<li>This is almost exactly the security scheme used by Android. Notice
+that even if you’re encrypting your Android system, you’re not prompted
+for a decryption passphrase during system boot.</li>
+</ul>
+<p>Of course, as the saying goes, anyone is capable of inventing an
+encryption scheme that they themselves are unable to break, but I feel
+pretty OK about this. Like I said in the beginning, as long as my data
+is secure from laptop theft, I’m good.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

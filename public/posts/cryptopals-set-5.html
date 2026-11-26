@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-08-24" />
+  <title>Cryptopals - Set 5</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Cryptopals - Set 5</h1>
+<p class="date">2026-08-24</p>
+</header>
+<p>The fifth set of the <a href="https://cryptopals.com/">cryptopals</a>
+challenges is different from the previous, because we now switch from
+symmetric to asymmetric cryptography. We start by exploring the
+Diffie-Hellman key exchange and a closely related protocol, Secure
+Remote Password. Towards the end we implement and explore RSA; this is a
+bridge to the following set where we will see RSA much more.</p>
+<p>As always, my solutions can be found on <a
+href="https://github.com/tomaskala/cryptopals">GitHub</a>.</p>
+<h1 id="lessons-learned">Lessons learned</h1>
+<ul>
+<li>Diffie-Hellman is very simple to express, given how important it is
+(Challenge 33).</li>
+<li>Anonymous Diffie-Hellman (without any authentication of the two
+sides) is susceptible to MITM attacks. The MITM can hijack the
+connection, decrypt and re-transmit messages, or even inject custom
+parameters (Challenge 34, Challenge 35). Particular values can make the
+shared secret trivially guessable (Challenge 35).</li>
+<li>Although based on Diffie-Hellman, the SRP (Secure Remote Password)
+protocol is quite complicated (Challenge 36). Its purpose is to have a
+client and a server agree on a shared secret after the client proves
+that it knows a password, without revealing it to the server.</li>
+<li>A naively implemented SRP protocol has a fatal flaw (Challenge 37).
+It allows an attacker to impersonate an arbitrary client without knowing
+their password by sending a zero public key.</li>
+<li>If the SRP protocol didn’t mix in the client’s password into the
+server public key, it would reduce to a complicated version of the
+Diffie-Hellman key exchange and allow an attacker to impersonate the
+server and run an offline dictionary attack against the client’s
+password (Challenge 38).</li>
+<li>RSA is also quite simple to express given its importance, although
+the math is more involved (Challenge 39). Correctly implementing it is
+however very difficult.</li>
+<li>Textbook RSA without padding must never be used. If a message is
+encrypted as it is, it leaks information to the attacker. When the
+public exponent is small enough, the attacker can gather enough
+information to decrypt the message. (Challenge 40).</li>
+</ul>
+<h1 id="challenge-33"><a
+href="https://cryptopals.com/sets/5/challenges/33">Challenge 33</a></h1>
+<p>We begin by implementing the simplest form of the Diffie-Hellman key
+exchange algorithm, the anonymous Diffie-Hellman. In this scenario, the
+two sides (Alice and Bob) have no mechanism to authenticate each other.
+All they do is exchange parameters in public to derive a shared secret.
+This form is susceptible to MITM attacks where a third entity (Eve) can
+capture and edit traffic between Alice and Bob, and derive its own
+shared secret with each. Eve can then read and relay all traffic between
+Alice and Bob. We will see the MITM attack in the following two
+exercises; for now, let’s just implement the key exchange.</p>
+<p>Considering how important Diffie-Hellman is, the algorithm is really
+simple:</p>
+<ol type="1">
+<li>Agree on two parameters: <code>p</code> (a large prime number) and
+<code>g</code> (a generator of the multiplicative group
+<code>Z_p^*</code>).</li>
+<li>Alice generates a random number <code>a mod p</code>. This is
+Alice’s private key.</li>
+<li>Bob generates a random number <code>b mod p</code>. This is Bob’s
+private key.</li>
+<li>Alice sends the public key <code>A := g^a mod p</code> to Bob.</li>
+<li>Bob sends the public key <code>B := g^b mod p</code> to Alice.</li>
+<li>Alice computes the shared secret
+<code>s = B^a = (g^b)^a = g^(a*b) mod p</code>.</li>
+<li>Bob computes the shared secret
+<code>s = A^b = (g^a)^b = g^(a*b) mod p</code>.</li>
+</ol>
+<p>At this point, both sides have a shared secret computed using each
+other’s private keys while only revealing the public keys over the
+unencrypted communication channel. The secret is then run through a hash
+function (or better yet, a key derivation function) to produce a key to
+be used in any subsequent cryptographical operations.</p>
+<h1 id="challenge-34"><a
+href="https://cryptopals.com/sets/5/challenges/34">Challenge 34</a></h1>
+<p>Because the Diffie-Hellman protocol we implemented in challenge 33 is
+anonymous, it is susceptible to MITM attacks. Neither of the two parties
+(Alice and Bob) can prove that they are talking to who they think, so
+Eve can hijack their connection. In this challenge, we implement a
+particular MITM scenario.</p>
+<p>The standard MITM attack against anonymous DH key exchange works as
+follows:</p>
+<ol type="1">
+<li>Alice sends <code>p</code>, <code>g</code> and
+<code>A = g^a mod p</code> (the DH parameters and her public key) to
+Bob.</li>
+<li>Along the way, Eve captures and drops the packet. Instead, she
+generates <code>e_b</code> (private key to Bob) and sends Bob
+<code>p</code>, <code>g</code> and
+<code>E_b = g^(e_b) mod p</code>.</li>
+<li>Bob replies with his public key <code>B = g^b mod p</code>.</li>
+<li>Eve again captures and drops the packet. This time, she generates
+<code>e_a</code> (private key to Alice) and sends Alice
+<code>E_a = g^(e_a) mod p</code>.</li>
+</ol>
+<p>After the hijacked key exchange finishes, the situation is as
+follows:</p>
+<ol type="1">
+<li>Alice has <code>a</code> (her private key) and
+<code>s_a = (E_a)^a = (g^(e_a))^a = g^(a*e_a) mod p</code> (what she
+thinks is the shared secret).</li>
+<li>Bob has <code>b</code> (his private key) and
+<code>s_b = (E_b)^b = (g^(e_b))^b = g^(b*e_b) mod p</code> (what he
+thinks is the shared secret).</li>
+<li>Eve has <code>e_a</code> (her private key for Alice) and
+<code>s_a = A^e_a = (g^a)^e_a = g^(a*e_a) mod p</code> (what Alice
+thinks is the shared secret).</li>
+<li>Eve has <code>e_b</code> (her private key for Bob) and
+<code>s_b = B^e_b = (g^b)^e_b = g^(b*e_b) mod p</code> (what Bob thinks
+is the shared secret).</li>
+</ol>
+<p>Notice that due to the hijacking, Alice and Bob can no longer
+communicate, because they each have a different secret. Eve must act as
+a mediator, decrypting every message from Alice using <code>s_a</code>,
+presumably storing it, and reencrypting it for Bob using
+<code>s_b</code> (and similarly the other way around). The full protocol
+implemented in the challenge follows the key exchange by using SHA-1 to
+derive an AES key from the shared secret and sending an AES-CBC
+encrypted message between Alice and Bob.</p>
+<p>The MITM attack we implement here is slightly different and actually
+has Eve inject a different parameter instead of generating different
+keys for Alice and for Bob. That’s only a technicality, because we will
+be playing with parameter injection some more in the next exercise, so
+it’s good to prepare for it. What the protocol looks like is this:</p>
+<ol type="1">
+<li>Alice sends <code>p</code>, <code>g</code> and
+<code>A = g^a mod p</code> to Bob.</li>
+<li>Eve captures and drops the packet. Instead, she sends Bob
+<code>p</code>, <code>g</code> and <code>p</code> (that is, the prime
+number <code>p</code> is repeated as Alice’s public key here).</li>
+<li>Bob replies with his public key <code>B = g^b mod p</code>.</li>
+<li>Eve again captures and drops the packet. She again sends Alice
+<code>p</code> in place of Bob’s public key.</li>
+</ol>
+<p>Alice calculates her shared secret as <code>s = p^a = 0 mod p</code>.
+The same holds for Bob: <code>s = p^b = 0 mod p</code>. With this
+parameter injection, Eve can decrypt and read all messages, because she
+knows they have been encrypted with a key derived from a zero shared
+secret.</p>
+<h1 id="challenge-35"><a
+href="https://cryptopals.com/sets/5/challenges/35">Challenge 35</a></h1>
+<p>We continue playing with parameter injection to the Diffie-Hellman
+key exchange. This time, we have Eve supply different values of
+<code>g</code>, the group generator, and analyze what effect they have
+on the shared secret that Alice and Bob agree on.</p>
+<p>First, we try <code>g = 1</code>. The numbers involved in the key
+exchange become:</p>
+<ol type="1">
+<li>Alice’s public key: <code>A = g^a = 1^a = 1 mod p</code>.</li>
+<li>Bob’s public key: <code>B = g^b = 1^b = 1 mod p</code>.</li>
+<li>Shared secret: <code>s = A^b = 1^b = 1 mod p</code> and
+<code>s = B^a = 1^a = 1 mod p</code>.</li>
+</ol>
+<p>Next, we try <code>g = p</code>. Running the calculations again, we
+have:</p>
+<ol type="1">
+<li>Alice’s public key: <code>A = g^a = p^a = 0 mod p</code>.</li>
+<li>Bob’s public key: <code>B = g^b = p^b = 0 mod p</code>.</li>
+<li>Shared secret: <code>s = A^b = 0^b = 0 mod p</code> and
+<code>s = B^a = 0^a = 0 mod p</code>.</li>
+</ol>
+<p>Finally, we try <code>g = p-1</code>. This one is more interesting.
+Let’s first see what happens when the exponent is 1:</p>
+<pre><code>g^1 = (p-1)^1 = p-1 mod p</code></pre>
+<p>Clearly, taking the remainder after dividing <code>p-1</code> with
+<code>p</code> is again <code>p-1</code>. Let’s now try with an exponent
+of 2:</p>
+<pre><code>g^2 = (p-1)^2 = (p-1)*(p-1) = p*p - 2p + 1 = 0*0 - 2*0 + 1 = 1 mod p</code></pre>
+<p>This generalizes for arbitrary odd or even powers:</p>
+<pre><code>g^(2k+1) = (p-1)^(2k+1) = (p-1)*(p-1)^(2k) = (p-1)*((p-1)^2)^k = (p-1)*1^k = p-1 mod p
+
+g^(2k) = (p-1)^2k = ((p-1)^2)^k = 1^k = 1 mod p
+
+(k is an arbitrary integer)</code></pre>
+<p>Eve has to try both secrets to derive the encryption key and pick the
+one that works.</p>
+<p>In each case, Eve can deduce what secret was used to derive the
+encryption key and decrypt any message she captures. This is mostly an
+attack with a theoretical value, because as the exercise states, once
+someone can tamper with the key exchange parameters, chances are they
+can do something much worse.</p>
+<h1 id="challenge-36"><a
+href="https://cryptopals.com/sets/5/challenges/36">Challenge 36</a></h1>
+<p>We now move on from Diffie-Hellman and examine the closely related
+Secure Remote Password (SRP) protocol. It’s a client-server protocol
+whose purpose is again to establish a shared secret between the two
+parties. What distinguishes it from Diffie-Hellman is the addition of
+client credentials - an identity and a password. The algorithm was
+designed so that the password is never revealed to the server. Instead,
+the server only stores a password-derived cryptographic verifier which
+is then used to validate the client. If someone steals the verifier,
+they can mount an offline dictionary attack to try and recover the
+password. That would allow them to impersonate the server to the client,
+but not the other way around.</p>
+<p>The protocol is kind of involved and the challenge omits a lot of
+details, but we’re not implementing anything production-ready here. It’s
+enough to implement the gist of it to demonstrate how it is related to
+Diffie-Hellman and to be able to break it in later challenges. What I’ll
+describe below is the minimal version - full details can be found in <a
+href="https://datatracker.ietf.org/doc/html/rfc5054">RFC-5054</a>. As
+usual, my implementation doesn’t really bother with proper error
+handling, locks, etc. - we’re just playing with cryptography here.</p>
+<p>The client and server first agree on common parameters. These include
+the Diffie-Hellman prime number <code>p</code> and generator
+<code>g</code>, and also a value <code>k</code>. SRP-6 implemented here
+uses <code>k = 3</code>. The server exposes the following endpoints:</p>
+<pre><code>register(identity, salt, v):
+  store (salt, v) in a lookup table under identity
+
+exchange(identity, A):
+  (salt, v) := credentials[identity]
+  b := Diffie-Hellman private key
+  B := (k*v + g^b) mod p
+  u := SHA-256(A || B)
+  S := (A * v^u)^b mod p
+  K := SHA-256(S)
+  session-id := random value
+  store (identity, K, salt) in a lookup table under session-id
+  return session-id, salt, B
+
+validate(session-id, M1):
+  session := sessions[session-id]
+  expire sessions[session-id]
+  return HMAC-SHA-256(session.key, session.salt) == M1</code></pre>
+<p>The protocol then proceeds like this:</p>
+<ol type="1">
+<li>The client derives credentials from its password. Only these
+credentials will be provided to the server; the password never leaves
+the client machine.</li>
+</ol>
+<pre><code>salt := random salt
+x := SHA-256(salt || password)
+v := g^x mod p
+credentials = (salt, v)</code></pre>
+<ol start="2" type="1">
+<li>The client calls the <code>register</code> endpoint with its
+identity (for example an email) and the derived credentials.</li>
+<li>The client later wants to login to the server. It exchanges public
+keys using the <code>exchange</code> endpoint and verifies the login
+using the <code>validate</code> endpoint. The result is a boolean
+indicating whether the login was successful.</li>
+</ol>
+<pre><code>a := Diffie-Hellman private key
+A := g^a mod p (Diffie-Hellman public key based on a)
+session-id, salt, B := server.exchange(identity, A)
+
+u := SHA-256(A || B)
+x := SHA-256(salt || password)
+
+S := (B - k*g^x)^(a + u*x) mod p
+K := SHA-256(S)
+
+M1 := HMAC-SHA256(K, salt)
+server.validate(session-id, M1)</code></pre>
+<p>The last step is where the algorithm implemented in this challenge
+differs from the real one. In this setting, the client authenticates to
+the server, proving that it knows the password. In a real
+implementation, the server would then authenticate itself to the client
+and prove that it knows <code>v</code> by replying with
+<code>M2 = HMAC-SHA256(K, A || M1)</code>. The two parties would then
+use the established shared secret <code>S</code> to create an encrypted
+communication channel.</p>
+<p>Let’s calculate the shared secret <code>S</code> on both sides to
+ensure they both end up with the same value.</p>
+<ol type="1">
+<li>The client calculates</li>
+</ol>
+<pre><code>S = (B - k*g^x)^(a + u*x) = (k*v + g^b - k*g^x)^(a + u*x) = (k*g^x + g^b - k*g^x)^(a + u*x) = (g^b)^(a + u*x) = (g^b)^a * (g^b)^(u*x) = g^(a*b) * g^(b*u*x) mod p</code></pre>
+<ol start="2" type="1">
+<li>The server calculates</li>
+</ol>
+<pre><code>S = (A * v^u)^b = A^b * (v^u)^b = (g^a)^b * v^(u*b) = g^(a*b) * (g^x)^(u*b) = g^(a*b) * g^(b*u*x) mod p</code></pre>
+<p>Clearly both values match, so the two sides agree on the same shared
+secret.</p>
+<p>The SRP protocol is quite complex and would deserve a more thorough
+treatment than this brief description. I might return to it in the
+future and explore it some more - provide a more realistic
+implementation and explore its vulnerabilities and security
+properties.</p>
+<h1 id="challenge-37"><a
+href="https://cryptopals.com/sets/5/challenges/37">Challenge 37</a></h1>
+<p>It turns out that a naive implementation of the SRP protocol has a
+fatal flaw. If the client sends a zero (or, equivalently, an integer
+congruent to the prime number <code>p</code>) as its public key, it can
+trivially log in without knowing the password. Let’s see why.</p>
+<p>When the server receives the client’s public key <code>A</code>, it
+calculates the following:</p>
+<pre><code>exchange(identity, A):
+  (salt, v) := credentials[identity]
+  b := Diffie-Hellman private key
+  B := (k*v + g^b) mod p
+  u := SHA-256(A || B)
+  S := (A * v^u)^b mod p
+  K := SHA-256(S)
+  session-id := random value
+  store (identity, K, salt) in a lookup table under session-id
+  return session-id, salt, B</code></pre>
+<p>If <code>A</code> is zero, the entire secret becomes
+<code>S = (A * v^u)^b mod p = (0 * v^u)^b mod p = 0</code>. The same
+holds for <code>A = n*p</code>, <code>n</code> being an integer, because
+<code>mod p</code> reduces it to zero again. That means that the server
+calculates the HMAC key as <code>K = SHA-256(0)</code>. The verification
+endpoint then reduces to this:</p>
+<pre><code>validate(session-id, M1):
+  session := sessions[session-id]
+  expire sessions[session-id]
+  return HMAC-SHA-256(SHA-256(0), session.salt) == M1</code></pre>
+<p>Because the client has (by design) access to the salt, it can send
+the string <code>M1 := HMAC-SHA-256(SHA-256(0), salt)</code> for
+verification, which trivially passes.</p>
+<p>This is a critical flaw, because it allows an attacker to impersonate
+an arbitrary registered client without knowing its password. The
+attacker can simply send the client’s identifier and a zero public key
+for the exchange, and then login using a constant hash.</p>
+<h1 id="challenge-38"><a
+href="https://cryptopals.com/sets/5/challenges/38">Challenge 38</a></h1>
+<p>This challenge has us implement an intentionally weakened version of
+the SRP protocol, and then shows that it’s vulnerable to MITM attackers
+pretending to be a server. Specifically, they can obtain enough
+information to launch a dictionary attack against the hash and try to
+recover the client’s password.</p>
+<p>The server protocol now looks like this (the changed line is
+highlighted):</p>
+<pre><code>register(identity, salt, v):
+  store (salt, v) in a lookup table under identity
+
+exchange(identity, A):
+  (salt, v) := credentials[identity]
+  b := Diffie-Hellman private key
+  B := g^b mod p                      // Was (k*v + g^b) mod p
+  u := SHA-256(A || B)
+  S := (A * v^u)^b mod p
+  K := SHA-256(S)
+  session-id := random value
+  store (identity, K, salt) in a lookup table under session-id
+  return session-id, salt, B
+
+validate(session-id, M1):
+  session := sessions[session-id]
+  expire sessions[session-id]
+  return HMAC-SHA-256(session.key, session.salt) == M1</code></pre>
+<p>The client performs the following calculations:</p>
+<pre><code>salt := random salt
+x := SHA-256(salt || password)
+v := g^x mod p
+credentials = (salt, v)
+
+
+server.register(identity, salt, v)
+
+... the client wants to log in now ...
+
+a := Diffie-Hellman private key
+A := g^a mod p (Diffie-Hellman public key based on a)
+session-id, salt, B := server.exchange(identity, A)
+
+u := SHA-256(A || B)
+x := SHA-256(salt || password)
+
+S := B^(a + u*x) mod p                // Was (B - k*g^x)^(a + u*x) mod p
+K := SHA-256(S)
+
+M1 := HMAC-SHA256(K, salt)
+server.validate(session-id, M1)</code></pre>
+<p>To check that this works, let’s calculate the shared secret
+<code>S</code> on both sides.</p>
+<ol type="1">
+<li>The client calculates</li>
+</ol>
+<pre><code>S = B^(a + u*x) = B^a * B^(u*x) = (g^b)^a * (g^b)^(u*x) = a^(a*b) * g^(b*u*x) mod p</code></pre>
+<ol start="2" type="1">
+<li>The server calculates</li>
+</ol>
+<pre><code>S = (A * v^u)^b = A^b * (v^u)^b = (g^a)^b * v^(u*b) = g^(a*b) * (g^x)^(u*b) = g^(a*b) * g^(b*u*x) mod p</code></pre>
+<p>We see that both end up with the same value.</p>
+<p>Essentially, the server’s public key <code>B</code> becomes simply
+the Diffie-Hellman public key corresponding to its private key
+<code>b</code>. That way, it loses any dependency on the client’s
+password through <code>v</code>. This is the flaw that allows a MITM
+attacker to recalculate the client’s hash <code>M1</code> from an
+arbitrary password, thus being able to launch a dictionary attack. It
+works like this:</p>
+<p>The attacker deploys a fake server with an arbitrary (but fixed)
+private key <code>b</code>, its corresponding public key <code>B</code>,
+and a salt value <code>salt</code>. When the client calls the fake
+server’s <code>exchange</code> endpoint, the server stores the client’s
+public key <code>A</code>. Similarly, when the <code>validate</code>
+endpoint is called, the client’s hash <code>M1</code> is stored.</p>
+<p>To test whether a candidate password <code>P</code> from the
+dictionary is the client’s real password, the attacker has to
+recalculate the client’s hash using this password. That’s</p>
+<pre><code>M1&#39; = HMAC-SHA256(K, salt)
+
+where K = SHA-256(S)
+      S = B^(a + u*x) mod p
+      u := SHA-256(A || B)
+      x := SHA-256(salt || P)</code></pre>
+<p>This seems like a dead end, because <code>S</code> depends on the
+client’s private key <code>a</code> which the attacker doesn’t have.
+However, because the protocol has been simplified, the Diffie-Hellman
+math kicks in, and we can calculate</p>
+<pre><code>S = B^(a + u*x) = B^a * B^(u*x) = (g^b)^a * B^(u*x) = (g^a)^b * B^(u*x) = A^b * B^(u*x) mod p</code></pre>
+<p>We can simply plug in the captured value of <code>A</code> into the
+formula and recover the shared secret. All the other quantities are
+known - <code>b</code> has been selected, <code>B</code> calculated from
+<code>b</code>, <code>u</code> calculated from <code>A</code> and
+<code>B</code>, and <code>x</code> calculated from the fixed salt and
+the candidate password <code>P</code>. The attacker can repeat this
+process, testing any password <code>P</code> from a dictionary.</p>
+<p>This calculation wouldn’t be possible in the full SRP protocol. In
+that case, <code>S</code> is calculated as
+<code>S = (B - k*g^x)^(a + u*x) mod p</code> and the Diffie-Hellman
+mathematics that allowed the attacker to get rid of the client’s secret
+<code>a</code> no longer applies.</p>
+<p>This challenge shows why it’s important to mix in the client’s
+password into the key exchange. Without it, the SRP protocol reduces to
+a more complex version of the Diffie-Hellman key exchange.</p>
+<h1 id="challenge-39"><a
+href="https://cryptopals.com/sets/5/challenges/39">Challenge 39</a></h1>
+<p>We now implement the famous RSA algorithm. Or rather, try to -
+although the algorithm is trivial to express mathematically, a robust
+implementation is incredibly tricky. Our naive version will work, but
+will be hopelessly broken for any real use. Still, it’s useful to
+understand what’s happening under the hood.</p>
+<h2 id="how-does-it-work">How does it work?</h2>
+<p>To generate an RSA key, we do the following:</p>
+<ol type="1">
+<li>Choose two large prime numbers <code>p</code> and <code>q</code>.
+These must be kept secret. In reality, this step isn’t as easy as
+randomly generating two primes - careful measures must be taken to
+ensure they are sufficiently large, not too close to each other,
+etc.</li>
+<li>Compute <code>N := p*q</code>. The value <code>N</code> is used as
+the modulus for all further calculations, or in other words, all
+computations are happening modulo <code>N</code>. The bit length of
+<code>N</code> is the key length.</li>
+<li>Compute <code>eta := (p-1)*(q-1)</code>. This is the product of
+<code>phi(p) = p-1</code> and <code>phi(q) = q-1</code>, the Euler
+totient functions of <code>p</code> and <code>q</code>. The totient
+function counts the numbers smaller than its argument that are coprime
+to it. Because we evaluate it for prime numbers only, it becomes one
+less than the number.</li>
+<li>Choose an integer <code>e</code> between 1 and <code>eta</code>
+coprime with <code>eta</code>. In practice, a constant value is used
+here, often <code>e := 2^16 + 1 = 65537</code>. We use
+<code>e := 3</code> here; this will enable some attacks later.</li>
+<li>Determine <code>d</code> as the multiplicative inverse of
+<code>e</code> modulo <code>eta</code>. This can be calculated by
+solving the equation <code>d*e = 1 mod eta</code> using the extended
+Euclidean algorithm.</li>
+<li>The public key consists of <code>(e, n)</code> while the private key
+consists of <code>(d, n)</code>.</li>
+</ol>
+<p>To encrypt a message <code>m &lt; n</code> represented as a number
+using the public key <code>(e, n)</code>, we calculate</p>
+<pre><code>c := m^e mod n</code></pre>
+<p>To decrypt a message <code>c</code> represented as a number using the
+private key <code>(d, n)</code>, we calculate</p>
+<pre><code>m := c^d mod n</code></pre>
+<h2 id="why-does-this-work">Why does this work?</h2>
+<p>A sketch is below, though this is by no means a formal proof.</p>
+<p>We will need two theorems which I will just state here, and one small
+lemma which I will prove. The RSA functionality then follows from
+those.</p>
+<h3 id="fermats-little-theorem"><a
+href="https://en.wikipedia.org/wiki/Fermat%27s_little_theorem">Fermat’s
+little theorem</a></h3>
+<p>Let <code>p</code> be a prime number. If an integer <code>a</code> is
+coprime with <code>p</code>, then <code>a^(p-1) = 1 mod p</code>.</p>
+<h3 id="bézouts-identity"><a
+href="https://en.wikipedia.org/wiki/B%C3%A9zout%27s_identity">Bézout’s
+identity</a></h3>
+<p>Let <code>a</code> and <code>b</code> be integers. Then there exist
+integers <code>A</code> and <code>B</code> such that
+<code>gcd(a,b) = A*a + B*b</code>.</p>
+<h3 id="euclids-lemma">Euclid’s lemma</h3>
+<p>Let <code>a</code>, <code>b</code> and <code>c</code> be integers
+such that <code>a</code> divides <code>c</code>, <code>b</code> divides
+<code>c</code> and <code>gcd(a,b) = 1</code>. Then <code>a*b</code>
+divides <code>c</code>.</p>
+<p><em>Proof:</em></p>
+<p>Because <code>a</code> divides <code>c</code>, there exists an
+integer <code>k</code> such that <code>c = k*a</code>. Similarly,
+<code>b</code> divides <code>c</code>, so there exists an integer
+<code>l</code> such that <code>c = l*b</code>.</p>
+<p>Next we apply Bézout’s identity to get
+<code>1 = gcd(a,b) = A*a + B*b</code> for some integers <code>A</code>
+and <code>B</code>.</p>
+<p>Multiplying both sides by <code>c</code>, we get
+<code>c = c*A*a + c*B*b</code>. Substituting our assumptions about
+divisibility, we obtain
+<code>c = l*b*A*a + k*a*B*b = a*b*(l*A + k*B)</code>, or in other words,
+<code>a*b</code> divides <code>c</code>.</p>
+<h3 id="rsa-proof-sketch">RSA proof sketch</h3>
+<p>We set <code>d</code> to be a multiplicative inverse of
+<code>e</code> mod <code>eta = (p-1)*(q-1)</code>, so
+<code>d*e = 1 mod (p-1)*(q-1)</code>. Another way to state this is
+<code>d*e = 1 + k*(p-1)*(q-1)</code> for any integer <code>k</code>. We
+use this to calculate</p>
+<pre><code>(m^e)^d = m^(e*d) = m^(1 + k*(p-1)*(q-1)) = m * (m^(p-1))^(k*(q-1))</code></pre>
+<p>We know that <code>m &lt; n = p*q</code>. Suppose that <code>m</code>
+is coprime to <code>p</code>. That means we can apply Fermat’s little
+theorem to get</p>
+<pre><code>m * (m^(p-1))^(k*(q-1)) = m * 1^(k*(q-1)) = m mod p</code></pre>
+<p>If on the other hand <code>m</code> was not coprime to <code>p</code>
+(i.e., was a multiple of <code>p</code> and therefore
+<code>m = 0 mod p</code>), we would have</p>
+<pre><code>m * (m^(p-1))^(k*(q-1)) = 0 * (0^(p-1))^(k*(q-1)) = 0 = m mod p</code></pre>
+<p>Because the number <code>q</code> has the same properties as
+<code>q</code>, we also get <code>(m^e)^d = m mod q</code>.</p>
+<p>Now we need to combine the results <code>(m^e)^d = m mod p</code> and
+<code>(m^e)^d = m mod q</code> into <code>(m^e)^d = m mod n</code>.</p>
+<p>Another way to restate the results is to say that <code>p</code>
+divides <code>(m - (m^e)^d)</code> and also <code>q</code> divides
+<code>(m - (m^e)^d)</code>. Because <code>p</code> and <code>q</code>
+are coprime, we can apply Euclid’s lemma to obtain <code>n = p*q</code>
+divides <code>(m - (m^e)^d)</code>, or equivalently,
+<code>(m^e)^d = m mod n</code>.</p>
+<h2 id="is-this-safe">Is this safe?</h2>
+<p>To decrypt a message, an attacker has to calculate the private key
+<code>d</code>, for which they need <code>(p-1)*(q-1)</code>. This can
+be calculated from the public key <code>(e, n)</code> only by factoring
+<code>n</code> into <code>p*q</code>. No known polynomial algorithm
+exists, although it is possible to break smaller key sizes. Famously,
+RSA is also <a
+href="https://en.wikipedia.org/wiki/Shor&#39;s_algorithm">not
+quantum-resistant</a>.</p>
+<p>Nowadays, public key algorithms based on elliptic curves are
+preferred due to their smaller key sizes providing a comparative
+security level, although they are also not quantum-resistant.</p>
+<h1 id="challenge-40"><a
+href="https://cryptopals.com/sets/5/challenges/40">Challenge 40</a></h1>
+<p>We implement Håstad’s broadcast attack against a naive RSA
+implementation with a small public exponent (E=3 from the previous
+challenge). Why naive? Because directly exponentiating a message
+converted to a number works only on paper, this is the so-called
+textbook RSA. In reality, a <a
+href="https://en.wikipedia.org/wiki/Optimal_asymmetric_encryption_padding">padding
+scheme</a> must be used to introduce randomness into the otherwise
+deterministic RSA encryption and to make it resistant against chosen
+plaintext attacks. This <a
+href="https://crypto.stackexchange.com/questions/52504/deciphering-the-rsa-encrypted-message-from-three-different-public-keys">StackOverflow
+answer</a> nicely summarizes what’s wrong with textbook RSA.</p>
+<h2 id="background">Background</h2>
+<p>To perform the attack, we will need the Chinese Remainder Theorem
+(CRT). Suppose we have <code>n_1, ..., n_k</code> pairwise coprime
+integers greater than 1. The CRT states that for any integers
+<code>a_1, ..., a_k</code>, the system of equations</p>
+<pre><code>x = a_1 mod n_1
+  ...
+x = a_k mod n_k</code></pre>
+<p>has a solution of the following form</p>
+<pre><code>x = sum_{i=1}^k a_i * N_i * m_i mod N
+
+where N = n_1 * ... * n_k
+      N_i = N / n_i
+      m_i is the multiplicative inverse of N_i mod n_i</code></pre>
+<p>This is nicely summarized in <a
+href="https://crypto.stanford.edu/pbc/notes/numbertheory/crt.html">Ben
+Lynn’s number theory course</a>.</p>
+<h2 id="the-attack">The attack</h2>
+<p>Suppose the attacker can coerce a naive RSA implementation with E=3
+into encrypting the same plaintext <code>m</code> 3 times, each to a
+different public key. This gives them</p>
+<ol type="1">
+<li><code>c_0</code>: encryption of <code>m</code> against the public
+key <code>(3, n_0)</code></li>
+<li><code>c_1</code>: encryption of <code>m</code> against the public
+key <code>(3, n_1)</code></li>
+<li><code>c_2</code>: encryption of <code>m</code> against the public
+key <code>(3, n_2)</code></li>
+</ol>
+<p>Due to how RSA works, this presents the attacker the following system
+of equations:</p>
+<pre><code>c_0 = m^3 mod n_0
+c_1 = m^3 mod n_1
+c_2 = m^3 mod n_2</code></pre>
+<p>Assuming that <code>n_0</code>, <code>n_1</code> and <code>n_2</code>
+are pairwise coprime (which they should be with a very high probability
+- otherwise, they would share a prime factor), the attacker can use the
+CRT to calculate</p>
+<pre><code>m^3 =  c_0 * N_0 * m_0 + c_1 * N_1 * m_1 + c_2 * N_2 * m_2 mod N</code></pre>
+<p>Here <code>N</code> is again <code>n_0 * n_1 * n_2</code>.</p>
+<p>By calculating the integer cube root of <code>m^3</code>, they can
+recover the plaintext message <code>m</code>.</p>
+<p>This attack demonstrates why it’s necessary to use a padding whenever
+RSA is used. RSA padding introduces randomness, so that every encryption
+produces a different ciphertext even when the same plaintext is
+encrypted. In this scenario, each equation would get a different
+<code>m^3</code> and the attack would fail.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

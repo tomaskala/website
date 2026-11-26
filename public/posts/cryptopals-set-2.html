@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-07-09" />
+  <title>Cryptopals - Set 2</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Cryptopals - Set 2</h1>
+<p class="date">2026-07-09</p>
+</header>
+<p>The second set of the <a
+href="https://cryptopals.com/">cryptopals</a> challenges focuses on
+block ciphers. Everything is encrypted using AES, but the cipher itself
+isn’t important - all attacks take advantage of a weak mode of
+operation. The lesson here is that no matter how secure your underlying
+block cipher is, you can still introduce catastrophic security holes by
+messing up the way the blocks are combined together.</p>
+<p>Most of the tasks focus on thoroughly breaking the ECB mode, which is
+the simplest mode of operation imaginable (discussed <a
+href="/posts/cryptopals-set-1">before</a>). Towards the end, we also
+start breaking the CBC mode, which we will then continue in Set 3.</p>
+<p>As before, my implementation can be found on <a
+href="https://github.com/tomaskala/cryptopals">GitHub</a>.</p>
+<h1 id="lessons-learned">Lessons learned</h1>
+<p>We mostly learned not to use block ciphers, because even if the
+encryption algorithm (such as AES) is secure, the mode of operation can
+break the cipher in non-obvious ways.</p>
+<ul>
+<li>Block ciphers need their input padded to the block size (Challenge
+09).</li>
+<li>An oracle represents the system being attacked. It has access to
+information we as an attacker do not, such as the encryption keys
+(Challenge 11).</li>
+<li>Don’t use block ciphers in the ECB mode, the plaintext can be
+decrypted (Challenge 12, Challenge 14).</li>
+<li>Don’t use block ciphers in the ECB mode, the blocks can be cut and
+pasted. This allows the attacker to manipulate the ciphertext in a way
+that affects the plaintext, even if your API validation is correct
+(Challenge 13).</li>
+<li>Don’t use block ciphers in the CBC mode, the ciphertext can be
+edited in a way that affects the plaintext (Challenge 16).</li>
+</ul>
+<h1 id="challenge-09"><a
+href="https://cryptopals.com/sets/2/challenges/9">Challenge 09</a></h1>
+<p>The ninth challenge has us implement the PKCS#7 padding scheme, which
+is a particular way of padding a message with extra bytes to be a
+multiple of the cipher’s block size.</p>
+<p>The PKCS#7 padding scheme works by appending N copies of the byte N,
+so that <code>length(message) + N</code> becomes a multiple of the block
+size. For example, to pad the message <code>HELLO</code> to length 8, we
+need 3 bytes, and the result will be</p>
+<pre><code>HELLO\x03\x03\x03</code></pre>
+<p>The only thing to watch out for is that even when the message length
+already is a multiple of the block size, we still need to add one full
+block of padding. This is because if the message happened to end with a
+valid padding, the unpadding routine would strip it, corrupting the
+message.</p>
+<p>Because we will need an unpadding function later, I went ahead and
+implemented it as well.</p>
+<h1 id="challenge-10"><a
+href="https://cryptopals.com/sets/2/challenges/10">Challenge 10</a></h1>
+<p>In the tenth challenge, we implement the <a
+href="https://en.wikipedia.org/wiki/Block_cipher_mode_of_operation#Cipher_block_chaining_(CBC)">CBC
+mode of operation</a>. Compared to ECB, the CBC mode no longer makes the
+individual blocks independent and XORs the previous ciphertext with the
+current decrypted block. The first plaintext block, which has no
+previous ciphertext, instead uses a “fake ciphertext” called the
+initialization vector (IV).</p>
+<p>Wikipedia has excellent diagrams that explain this better. Here is
+how the encryption works: <img src="/static/images/CBC_encryption.svg"
+alt="CBC-encryption" /> Notice that the encryption process cannot
+parallelize over blocks, because to encrypt a block, we need to XOR it
+with the previous ciphertext block.</p>
+<p>The decryption process works like this: <img
+src="/static/images/CBC_decryption.svg" alt="CBC-decryption" /> Compared
+to encryption, decryption can run in parallel because we only need the
+ciphertext blocks, not the plaintext.</p>
+<p>Although it seems like an improvement over ECB, we will later see
+that the CBC mode is also completely broken, because it allows the
+attacker to manipulate the plaintext, and under some circumstances, even
+decrypt it.</p>
+<h1 id="challenge-11"><a
+href="https://cryptopals.com/sets/2/challenges/11">Challenge 11</a></h1>
+<p>One more preparation task before we start breaking crypto. Here we
+implement an oracle that takes our input, prepends a random prefix and
+appends a random suffix. It then flips a coin and randomly encrypts the
+result in either ECB or CBC mode. Our task is to detect which mode was
+used by only looking at the ciphertext.</p>
+<p>An oracle represents the system we are attacking - we can ask it
+questions about an input and receive answers, but it has access to
+information we don’t (for example the encryption key).</p>
+<p>To detect which mode of operation was used, we take advantage of the
+fact that ECB always encrypts the same plaintext block to the same
+ciphertext block. Because AES uses block size of 16 bytes and the first
+5-10 bytes are occupied by the random prefix, we pass in 3 x 16 equal
+bytes (for example the letter ‘A’). The first block is scrambled by the
+random prefix, so we throw it away. We then look at the following two
+blocks of ciphertext. If they are equal, we know the encryption mode was
+ECB.</p>
+<p>We could make the oracle also return which mode was used to be able
+to unit test it. I ended up just running the detector many times,
+counting the frequencies of both modes, and checking that they were more
+or less equal.</p>
+<h1 id="challenge-12"><a
+href="https://cryptopals.com/sets/2/challenges/12">Challenge 12</a></h1>
+<p>We implement an oracle that accepts a plaintext, appends an unknown
+string to it, encrypt the result under the ECB mode, and returns the
+resulting ciphertext. It turns out that we can recover the unknown
+suffix by repeated calls to the oracle with suitably crafted input,
+without knowing the encryption key. It works like this:</p>
+<ol type="1">
+<li><p>Determine the cipher’s block size.</p>
+<p>We know that the oracle is using AES whose block size is 16 bytes,
+but this makes the solution more general. We try a range of values (I
+went for 2-64), create a buffer twice as large filled with the letter
+‘A’, and append ‘B’ to it. We then feed this buffer to the oracle, and
+use our ECB detection code from Challenge 08. The reason we append ‘B’
+to the buffer of A’s is to cover for the case where the unknown suffix
+happened to start with ‘A’, messing up our count by one.</p></li>
+<li><p>Build a mapping between encrypted blocks and plaintext bytes.</p>
+<p>Knowing the block size, we can now create a bytestring filled with
+‘A’ that’s exactly one letter shorter than the block size. If we feed it
+to the oracle, it will append the unknown suffix, making its first byte
+appear in the last position of the block. It will then return the
+corresponding ciphertext. We can determine this first byte by a simple
+dictionary lookup.</p>
+<p>We build a dictionary that looks like this:
+<code>ciphertext(AAAAAAAAAAAAAAAA) -&gt; A  ciphertext(AAAAAAAAAAAAAAAB) -&gt; B  ciphertext(AAAAAAAAAAAAAAAC) -&gt; C  ...</code>
+repeating for all 256 possible bytes.</p>
+<p>When we later call the oracle with an input 1 byte shorter, we can
+isolate the first block and lookup the ciphertext in this dictionary,
+obtaining the first letter of the unknown suffix.</p></li>
+<li><p>Recover the unknown suffix one byte at a time.</p>
+<p>Rather than me attempting to explain this, it might be helpful to see
+what happens in four interesting scenarios. To make it shorter, we will
+assume block size of 8 bytes. The unknown suffix is
+<code>UNKNOWNSUFFIX</code>, with padding shown as <code>P</code>. The
+question mark <code>?</code> symbolizes the byte we iterate when
+learning the dictionary above.</p>
+<ol type="1">
+<li>Decrypting the first byte</li>
+</ol>
+<pre><code>learning the mapping:
+AAAAAAA?
+UNKNOWNS
+UFFIXPPP
+
+query to the oracle: AAAAAAA
+complete plaintext:  AAAAAAAU NKNOWNSU FFIXPPPP
+                     ^^^^^^^^
+                     ciphertext of this is the key to the learned mapping</code></pre>
+<p>2. Decrypting the second byte ``` learning the mapping: AAAAAAU?
+NKNOWNSU FFIXPPPP</p>
+<p>query to the oracle: AAAAAA complete plaintext: AAAAAAUN KNOWNSUF
+FIXPPPPP <sup></sup> ciphertext of this is the key to the learned
+mapping ```</p>
+<p>3. Decrypting the eighth byte (the last in the first block) ```
+learning the mapping: UNKNOWN? SUFFIXPP</p>
+<p>query to the oracle: <empty> complete plaintext: UNKNOWNS UFFIXPPP
+<sup></sup> ciphertext of this is the key to the learned mapping ```</p>
+<p>4. Decrypting the ninth byte (the first in the second block) ```
+learning the mapping: NKNOWNS? UFFIXPPP</p>
+<p>query to the oracle: AAAAAAA complete plaintext: AAAAAAAU NKNOWNSU
+FFIXPPPP <sup></sup> ciphertext of this is the key to the learned
+mapping <sup></sup> drop this, we have already processed the first block
+```</p>
+<p>We see that the padding with A’s becomes irrelevant when learning the
+mapping between the encrypted blocks and the plaintext bytes. It’s only
+necessary at the beginning when we do not yet have a full block’s worth
+of decrypted plaintext. We can build the dictionary key as ``` key =
+oracle(bytestring[N-block-size:N])[0:block-size]</p>
+<p>where N = length(bytestring) bytestring = (<padding> ||
+<decrypted part of the suffix> || b) padding is a string of A’s
+block-size long b iterates between 0 and 255 (inclusive) ```</p>
+<p>Finally, we need to come up with a formula to determine how many A’s
+to include in the query to the oracle. After a bit of thinking, I came
+up with this:
+<code>(block-size - length(decrypted-bytes) - 1) mod block-size</code>
+This works with the four scenarios above:</p>
+<ol type="1">
+<li><code>(8 - 0 - 1) mod 8 = 7 mod 8 = 7</code></li>
+<li><code>(8 - 1 - 1) mod 8 = 6 mod 8 = 6</code></li>
+<li><code>(8 - 7 - 1) mod 8 = 0 mod 8 = 0</code></li>
+<li><code>(8 - 8 - 1) mod 8 = -1 mod 8 = 7</code></li>
+</ol>
+<p>The interpretation is that we need to start with
+<code>block-size</code> A’s when we haven’t yet decrypted anything,
+subtract the number of decrypted bytes (because we keep needing fewer
+A’s as we decrypt), subtract 1 (because we need to iterate the last
+byte), and take the modulo by <code>block-size</code> (because we never
+need more than one full block.</p></li>
+</ol>
+<p>The neat thing here is that because we can query for one byte at a
+time and all the bytes are independent of each other, the complexity of
+the attack is linear with respect to the suffix length, not exponential.
+For each suffix byte, we only need to iterate over 256 possible
+bytes.</p>
+<h1 id="challenge-13"><a
+href="https://cryptopals.com/sets/2/challenges/13">Challenge 13</a></h1>
+<p>We are given an API that, given an email address, returns an
+encrypted URL-encoded cookie that authenticates a user with that email
+as a regular user. The API itself is well-written and properly escapes
+all special characters, so we can’t just inject arbitrary input. Still,
+because the cookie is encrypted under the ECB mode, we can edit it to
+instead authenticate as the admin. That is, change</p>
+<pre><code>AES-ECB(email=foo@bar.com&amp;uid=10&amp;role=user)</code></pre>
+<p>into</p>
+<pre><code>AES-ECB(email=foo@bar.com&amp;uid=10&amp;role=admin)</code></pre>
+<p>without ever decrypting it.</p>
+<p>I decided to implement the URL encoding properly using Go’s <a
+href="https://pkg.go.dev/net/url@go1.26.5#Values">net/url.Values</a>
+type. This is the correct thing to do, but it complicated the task,
+because its ordering is non-deterministic (the <code>Value</code> type
+is an alias for <code>map[string][]string</code>). I decided to cover
+two cases - one where the encoding follows the ordering given in the
+task (<code>email=foo@bar.com&amp;uid=10&amp;role=user</code>) and
+another that I actually observed
+(<code>email=foo@bar.com&amp;role=user&amp;uid=10</code>). The other
+permutations wouldn’t be difficult to cover if needed.</p>
+<p>The attack again takes advantage of the ECB mode encrypting the same
+blocks to the same ciphertext. This time, we will craft a suitable email
+input and cut the resulting ciphertext into blocks. We will then
+rearrange them and obtain a ciphertext representing an admin cookie. I
+didn’t bother with the email input being a valid address, but it would
+be trivial to change this.</p>
+<ol type="1">
+<li>Ordering
+<code>email=foo@bar.com&amp;uid=10&amp;role=user</code></li>
+</ol>
+<p>We need to create one block that begins with <code>admin</code> and
+another block that ends with <code>role=</code>. We will then use them
+to assemble an admin cookie. The <code>admin</code> and
+<code>role=</code> strings must be at the block boundaries, because we
+cannot just slice into the middle of a block - that would scramble the
+contents.</p>
+<p>The following two email queries return the cookies displayed below
+(divided into blocks for readability):</p>
+<pre><code>email = AAAAAAAAAAadmin
+                 block1           block2           block3
+cookie = AES-ECB(email=AAAAAAAAAA admin&amp;uid=10&amp;rol e=userPPPPPPPPPP)
+
+email = AAAAAAAAAAAAA
+                 block4           block5           block6
+cookie = AES-ECB(email=AAAAAAAAAA AAA&amp;uid=10&amp;role= userPPPPPPPPPPPP)</code></pre>
+<p>We will assemble the admin cookie by combining blocks 1, 5, 2 and
+3:</p>
+<pre><code>admin-cookie = block1 || block5 || block2 || block3
+             = email=AAAAAAAAAA || AAA&amp;uid=10&amp;role= || admin&amp;uid=10&amp;rol || e=userPPPPPPPPPP</code></pre>
+<ol start="2" type="1">
+<li>Ordering
+<code>email=foo@bar.com&amp;role=user&amp;uid=10</code></li>
+</ol>
+<p>The idea is similar, but we need a slightly different input because
+of the different ordering:</p>
+<pre><code>email = AAAAAAAAAAadmin
+                 block1           block2           block3
+cookie = AES-ECB(email=AAAAAAAAAA admin&amp;uid=10&amp;rol e=userPPPPPPPPPP)
+
+email = AAAA
+                 block4           block5
+cookie = AES-ECB(email=AAAA&amp;role= user&amp;uid=10PPPPP)</code></pre>
+<p>The assembled admin cookie is this:</p>
+<pre><code>admin-cookie = block4 || block2 || block3
+             = email=AAAA&amp;role= || admin&amp;uid=10&amp;rol || e=userPPPPPPPPPP</code></pre>
+<h1 id="challenge-14"><a
+href="https://cryptopals.com/sets/2/challenges/14">Challenge 14</a></h1>
+<p>This challenge is a more difficult variation of Challenge 12. This
+time, the oracle also prepends a random prefix to the input string
+before encrypting. Before, the oracle did</p>
+<pre><code>suffix-oracle(input-string) = AES-ECB(input-string || target-suffix, unknown-key)</code></pre>
+<p>This time, it does</p>
+<pre><code>prefix-suffix-oracle(input-string) = AES-ECB(random-prefix || input-string || target-suffix, unknown-key)</code></pre>
+<p>We know neither the random prefix nor its length. Same as in
+Challenge 12, we want to retrieve <code>target-suffix</code> by
+repeatedly querying the oracle with a suitably crafted
+<code>input-string</code>. Our goal here is to reduce the challenge to
+Challenge 12, so that we can reuse our attack.</p>
+<p>This would be really easy if we happened to know the length of
+<code>random-prefix</code> and it was a multiple of the block size. We
+could simply call our attack from Challenge 12 with the following oracle
+function:</p>
+<pre><code>oracle(input-string) = prefix-suffix-oracle(input-string)[prefix-length:]</code></pre>
+<p>The prefix length being a multiple of the block size is important;
+otherwise slicing it away wouldn’t work. That’s because the bytes
+exceeding the block size would get encrypted into the same block as the
+first part of the input string, making it unreadable.</p>
+<p>Let’s now generalize slightly. We will still assume the length is
+known, but now it’s no longer a multiple of the block size. We need to
+pass enough padding to <code>prefix-suffix-oracle</code> from Challenge
+12 to reach a block boundary. We will do</p>
+<pre><code>oracle(input-string) = prefix-suffix-oracle(padding || input-string)[prefix-length + padding-length:]</code></pre>
+<p>where <code>padding</code> is an arbitrary bytestring of
+<code>padding-length</code> bytes, and <code>padding-length</code> is
+<code>block-size - prefix-length mod block-size</code>. That is, we need
+as much padding as there is missing from the prefix length to reach the
+block size.</p>
+<p>All that remains is to find the prefix length. We do this by passing
+two equal blocks to the oracle, taking again advantage of the fact that
+ECB encrypts the same plaintext to the same ciphertext. We will then
+iterate over the ciphertext and detect the position where a block equal
+to the following block begins. This by itself would again work only if
+the prefix length was a multiple of the block size, so we will prepend
+with a padding whose length iterates between 0 and 15 (the AES block
+size - 1, inclusive). Schematically:</p>
+<pre><code>prefix-suffix-oracle(padding || AAAAAAAAAAAAAAAA AAAAAAAAAAAAAAAA || S)
+
+where padding is a string of P&#39;s padding-length long
+      padding-length iterates between 0 and 15 (inclusive)</code></pre>
+<p>We append an S after the repeated blocks (“separator”) just in case
+the target string begins with the letter A. The prefix length is then
+<code>start - padding-length</code>, where <code>start</code> is the
+index in the ciphertext where the first <code>AAAAAAAAAAAAAAAA</code>
+block begins.</p>
+<p>This works under two assumptions: 1. We already know that the block
+size is 16 (the AES block size). We could instead try a few common
+values here. 2. The random prefix contains no neighboring repeated
+blocks. If it did, we could instead detect the repetition starting from
+the end of the ciphertext. If even the unknown suffix repeated blocks,
+we would just collect all repetition starts and try them one by one.</p>
+<h1 id="challenge-15"><a
+href="https://cryptopals.com/sets/2/challenges/15">Challenge 15</a></h1>
+<p>This challenge simply has us implement a PKCS#7 unpad function, which
+I already did in Challenge 09. The function must signal when the padding
+is invalid; this is something we will use later in Set 3 to implement a
+CBC padding oracle attack.</p>
+<h1 id="challenge-16"><a
+href="https://cryptopals.com/sets/2/challenges/16">Challenge 16</a></h1>
+<p>The last challenge of this set is a variation on Challenge 13. The
+cookie now consists of a fixed prefix, our input, and a fixed suffix.
+This time, it is encrypted under the CBC mode. The input is again
+sanitized, and our task is again to become an admin by editing the
+ciphertext. That is, given</p>
+<pre><code>ciphertext(input) = AES-CBC(prefix || sanitize(input) || suffix)</code></pre>
+<p>we have to edit <code>ciphertext(input)</code> so that it contains
+<code>;admin=true;</code>.</p>
+<p>Coming back to the CBC decryption diagram, we see that each block of
+ciphertext is XORed with the next decrypted block to form the plaintext
+block: <img src="/static/images/CBC_decryption.svg"
+alt="CBC-decryption" /> If we edit a position in the ciphertext block,
+it will completely scramble the corresponding plaintext block, but the
+same edit will propagate to the <em>following</em> plaintext block. We
+can use that.</p>
+<p>The authors of the challenge were kind enough to prepend a prefix
+that’s 32 bytes long, so our input starts at a block boundary. We will
+obtain a cookie like this:</p>
+<pre><code>input = &quot;AadminAtrueAAAAA&quot;
+cookie = ciphertext(input)</code></pre>
+<p>Our goal is to convert the first three A’s into <code>;</code>,
+<code>=</code> and <code>;</code>, respectively.</p>
+<p>From the CBC decryption diagram, we know that we need to edit the
+preceding ciphertext block and that it will be XORed with the following
+decrypted block. We can craft a new ciphertext like this:</p>
+<pre><code>edited-block     = ciphertext[16:32]
+edited-block[0]  = edited-block[0]  XOR input[0]  XOR &#39;;&#39;  # 0 is the position of the first A
+edited-block[6]  = edited-block[6]  XOR input[6]  XOR &#39;=&#39;  # 6 is the position of the second A
+edited-block[11] = edited-block[11] XOR input[11] XOR &#39;;&#39;  # 11 is the position of the third A
+
+new-ciphertext = ciphertext[0:16] + edited-block + ciphertext[32:length(new-ciphertext)]</code></pre>
+<p>(We again assume a known block size of 16 bytes).</p>
+<p>When decrypting, the <code>input[0]</code>, <code>input[6]</code> and
+<code>input[11]</code> will be XORed to the same values in the decrypted
+block and cancel themselves out, leaving us with the bytes for
+<code>;</code>, <code>=</code> and <code>;</code>. The plaintext block
+whose ciphertext we edited will be completely unreadable, but the
+following block will become <code>;admin=true;AAAA</code>.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

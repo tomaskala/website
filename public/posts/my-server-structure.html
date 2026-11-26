@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2022-02-27" />
+  <title>My Server Structure</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">My Server Structure</h1>
+<p class="date">2022-02-27</p>
+</header>
+<p>In this post, I want to document my server structure. Mostly for
+myself to have a reference to come back to, but perhaps someone will
+find something useful here. I also want to update this document whenever
+I add anything new.</p>
+<blockquote>
+<p>Update 2023/08/16: I have since switched the server to NixOS.
+Although I still run most of the services below, the Ansible-related
+bits are no longer valid. I might write a new post about NixOS
+experience, but this post is now obsolete.</p>
+</blockquote>
+<p>I keep my configuration in a <a
+href="https://github.com/tomaskala/infra/tree/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e">git
+repository</a>. This has been evolving and changing as I set up more
+stuff, but now, I’m mostly happy with the overall structure.</p>
+<p>At first, the repo was just a bunch of loose configuration files and
+a long <code>README.md</code> describing how to set the whole thing up.
+This scaled poorly, and required me to write a short novel every time I
+decided to add a new service.</p>
+<p>Recently, I made the (painful) switch to Ansible. Painful, because I
+really dislike writing YAML for configuration. It always feels like
+trying to emulate a proper programming language in a config format with
+an ugly syntax and a <a
+href="https://www.bram.us/2022/01/11/yaml-the-norway-problem">joke</a>
+of a semantics. On the other hand, I now have the entire configuration
+specified in a declarative way, and can go from zero to a fully
+configured server in a matter of minutes.</p>
+<p>The server itself is a pretty standard VPS running Debian. I tend to
+name my devices after Twin Peaks characters, so the server is
+affectionately called <a
+href="https://en.wikipedia.org/wiki/Dale_Cooper">Dale</a>.</p>
+<p>Since the server only runs services that I use, I can go crazy
+securing it, without caring about whether anyone will be inconvenienced.
+I mean, <em>I</em> will be inconvenienced, but I’ve been inconveniencing
+myself my whole life, so I’m used to it.</p>
+<p>I have a pretty strict <a
+href="https://github.com/tomaskala/infra/blob/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e/roles/nftables/templates/nftables_dale.conf.j2">firewall</a>
+set up. Debian now uses nftables by default, whose configuration is a
+joy compared to iptables. Except for the web server, everything is
+locked down behind WireGuard (more on that below).</p>
+<p>The rest of the post describes the various services that I have
+running.</p>
+<h1 id="wireguard">WireGuard</h1>
+<p><a href="https://www.wireguard.com/">WireGuard</a> is the heart of
+the entire infrastructure. It’s exactly as performant and easy to
+configure as advertised, the precise opposite of OpenVPN. To secure a
+particular service, I simply expose it on the WireGuard interface only –
+it’s like magic. If I ever need to share some services with friends or
+family, I simply let them inside the network.</p>
+<p>The primary use-case is to secure the server access. The SSH server
+is only accessible from within the VPN, which has the nice side effect
+of keeping my logs clean from dumb bots attempting to brute-force their
+way inside.</p>
+<p>In addition, I can set my devices to route all traffic through the
+VPN tunnel. Having a secure way to access the internet means that I
+don’t have to feel dirty every time I use a public network. Of course,
+some hotels or airports like to do port blocking, rendering VPN usage
+impossible. Bypassing that is a future post and a future side project,
+though.</p>
+<p>Finally, there’s the topic of my phone. That’s actually the primary
+reason I had for setting up the VPN. Due to our corporate security
+policy, our office network is monitored, and only traffic to domains
+blessed by the powers that be is allowed. That’s OK to enforce on
+company-owned devices like my work laptop. But there’s no way in hell
+I’ll let anyone monitor or limit what I do with my personal phone, so I
+keep it connected 24/7 with full tunneling.</p>
+<h1 id="unbound">Unbound</h1>
+<p>I run the <a
+href="https://nlnetlabs.nl/projects/unbound/">Unbound</a> DNS resolver,
+accessible only inside the VPN. Unbound is exactly the kind of software
+that I like: small, extensively tested and audited, has a large
+community around it, and does one thing well. My use cases are the
+following.</p>
+<h2 id="privacy-and-security">Privacy and security</h2>
+<p>This one is fairly obvious. I am in full control of the DNS resolver,
+so I can set it to never respond with private IP address ranges, to
+verify DNSSEC signatures, to send the minimum amount of information to
+upstream DNS servers, etc.</p>
+<p>I considered setting up DNS over TLS and to pass the queries to
+another DNS provider, such as Quad9 or Cloudflare, but so far, I simply
+recursively query the root nameservers. Maybe I’ll revisit this in the
+future.</p>
+<blockquote>
+<p>Update 2022/06/15: I now forward the DNS queries to Quad9 through DNS
+over TLS. It’s trivial to configure (<a
+href="https://www.ctrl.blog/entry/unbound-tls-forwarding.html">assuming
+one takes care to validate the SNI</a>) and blocks potential malware
+domains from resolving.</p>
+</blockquote>
+<h2 id="dns-leakage-prevention">DNS leakage prevention</h2>
+<p>By default, devices use the default (typically DHCP-provided) DNS
+servers even when connected to a VPN. The queries are tunneled through
+the VPN and then sent to the DNS server as usual. This means that</p>
+<ol type="1">
+<li>The DNS provider can still see which domains I access, and can
+potentially block them or hijack the requests.</li>
+<li>If the network-provided DNS server is only visible inside the
+network, all DNS requests will fail, because they are sent from the
+other end of the tunnel.</li>
+</ol>
+<p>The second problem can be bypassed by not routing private IP address
+ranges through the WireGuard interface, but this does not solve the
+first one.</p>
+<p>It’s trivial to configure WireGuard to use a specific DNS server by
+adding the following lines to its configuration:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">DNS </span><span class="ot">=</span><span class="st"> &lt;server-ip-address-inside-the-vpn&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">PostUp </span><span class="ot">=</span><span class="st"> resolvectl dns %i &lt;server-ip-address-inside-the-vpn&gt;; resolvectl domain %i &quot;~.&quot;; resolvectl default-route %i true</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">PreDown </span><span class="ot">=</span><span class="st"> resolvectl revert %i</span></span></code></pre></div>
+<p>Technically, only the <code>DNS</code> line is required, but I’m
+using <code>systemd-resolved</code>, and without the remaining lines, my
+computer was still using the DHCP-provided DNS server. In any case,
+<code>resolvconf</code> must be installed for it to work. The
+configuration can be verified on <a
+href="https://dnsleaktest.com/">dnsleaktest.com</a>.</p>
+<h2 id="adblocking">Adblocking</h2>
+<p>Finally, I can prevent certain domains from being resolved. The idea
+is simple: provide a list of blocked domains, have the resolver check
+whether the currently resolved domain appears in the list, and if so,
+block it.</p>
+<p>That’s exactly how <a href="https://pi-hole.net/">Pi-hole</a> works.
+I do use Pi-hole on my home network, but I wanted something more
+lightweight for the server. Here I don’t really need the (admittedly
+beautiful) frontend.</p>
+<p>The result is a small <a
+href="https://github.com/tomaskala/infra/blob/6bf2b6d4914edd2d4bbd2e04604ea90f2c20519e/roles/unbound_blocking/files/dns-blocklist/fetch-blocklist.py">script</a>
+that queries a bunch of blocklists in the <code>/etc/hosts</code> file
+format, converts each domain into</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&quot;&lt;domain&gt;.&quot; always_null</span></span></code></pre></div>
+<p>and feeds those to Unbound through the <code>unbound-control</code>
+program. The whole thing runs as a weekly cronjob to ensure the lists
+are up to date.</p>
+<p>In the past, I attempted for something similar on my computer using
+the <code>/etc/hosts</code> file. It turns out that the hosts file is <a
+href="https://unix.stackexchange.com/questions/588184/what-will-happen-if-i-add-1-million-lines-in-etc-hosts">sequentially
+scanned</a> every time the a request is made, which is quite slow with
+large blocklists. I wanted to be sure that nothing like that happens in
+Unbound. Luckily, Unbound processes local zones <a
+href="https://github.com/NLnetLabs/unbound/blob/d4145772b57a7dc69afccc7ddcd80aa1e7ffc9bd/services/localzone.c">using
+a red-black tree</a>.</p>
+<h1 id="nginx">Nginx</h1>
+<p>At the moment, <a href="https://nginx.org/en/">nginx</a> only serves
+this site and the RSS reader described below. The configuration is based
+on the <a href="https://ssl-config.mozilla.org/">Mozilla SSL
+Configuration Generator</a>. I went for the modern configuration, so
+this site is probably not readable on IE 6 and other browsers from the
+stone age. On the other hand, it’s perfectly usable in <a
+href="https://lynx.invisible-island.net/">Lynx</a>, though you’ll miss
+the nice goblin.</p>
+<h1 id="rss-reader">RSS reader</h1>
+<p>A minor service, though something I use several times a day. Turns
+out, RSS is still not forgotten, and most websites I visit do have a
+feed. I admit that I live in a bubble here, because I mostly read blogs
+of other programmers.</p>
+<p>At the moment, I use <a
+href="https://codemadness.org/sfeed-simple-feed-parser.html">sfeed</a>.
+I have a cronjob that polls the configured websites several times a day,
+calls the sfeed HTML conversion utility, and outputs a static
+webpage.</p>
+<blockquote>
+<p>Update 2022/06/15: The RSS reader is unused at the moment. I ran into
+a couple of issues with sfeed, and am currently looking for an
+alternative. From time to time, a feed wouldn’t get updated, and the
+frontend wasn’t very mobile-friendly.</p>
+</blockquote>
+<blockquote>
+<p>Update 2023/02/04: I replaced sfeed with <a
+href="https://github.com/nkanaev/yarr">yarr</a>. This is a delightfully
+simple feed reader deployed as a standalone binary with an intuitive
+frontend. I am really happy about it.</p>
+</blockquote>
+<h1 id="git">Git</h1>
+<p>I have all my repositories mirrored to the server. This is mostly for
+backup in case GitHub ever decides to fuck me up. Currently, there is no
+web frontend, though that might change in the future.</p>
+<p>In addition, I synchronize my passwords between my devices over git.
+I use the wonderful <a href="https://www.passwordstore.org/">pass</a>
+utility for password management. Even though the passwords are
+encrypted, I’m still not comfortable exposing them on the public
+internet, so this particular repository does not exist on GitHub.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

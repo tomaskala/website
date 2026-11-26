@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-07-16" />
+  <title>Cryptopals - Set 3</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Cryptopals - Set 3</h1>
+<p class="date">2026-07-16</p>
+</header>
+<p>The third set of the <a href="https://cryptopals.com/">cryptopals</a>
+challenges starts with the famous CBC padding oracle attack. It then
+continues with several challenges focused on the CTR mode, which
+transforms a block cipher into a stream cipher. Finally, we will see why
+it’s a bad idea to use non-cryptographically-secure random generators
+when doing cryptography. Let’s get started!</p>
+<p>My solutions can again be found on <a
+href="https://github.com/tomaskala/cryptopals">GitHub</a>.</p>
+<h1 id="lessons-learned">Lessons learned</h1>
+<p>We continue in learning how broken block ciphers can be. Then we
+learn how a block cipher can be converted into a stream cipher. Finally,
+we learn to be very careful around randomness in cryptography.</p>
+<ul>
+<li>Don’t use block ciphers in the CBC mode, the ciphertext can be
+decrypted by utilizing API or timing side-channels (Challenge 17).</li>
+<li>Any block cipher can be converted into a stream cipher by using the
+CTR mode of operation, though this isn’t the only possible mode
+(Challenge 18).</li>
+<li>If you use a stream cipher, you must never reuse the nonce to
+encrypt multiple messages. This would allow the attacker to decrypt the
+messages if they know, guess or can analyze something about their
+contents (Challenge 19, Challenge 20).</li>
+<li>Use a high-entropy randomness source. Even a
+cryptographically-secure random generator cannot save you if the
+attacker can bruteforce the entropy source (Challenge 22, Challenge
+24).</li>
+<li>Don’t use non-cryptographically-secure random generators for
+cryptography. Their operations can be reversed and their state cloned
+given enough output. This allows the attacker to generate exactly the
+same secrets as we would (Challenge 23).</li>
+<li>Although it is technically possible to use a random generator’s
+output as a keystream, don’t do it (Challenge 24).</li>
+</ul>
+<h1 id="challenge-17"><a
+href="https://cryptopals.com/sets/3/challenges/17">Challenge 17</a></h1>
+<p>We will implement a famous attack that completely destroys the CBC
+mode of operation, which we have started breaking in the <a
+href="/posts/cryptopals-set-2">previous set</a>.</p>
+<p>We begin by implementing an oracle that supports two operations:</p>
+<ol type="1">
+<li><code>encrypt()</code>: Encrypt an unknown plaintext in CBC mode and
+return the IV and the ciphertext.</li>
+<li><code>padding-valid(iv, ciphertext)</code>: Accept an IV and a
+ciphertext, decrypt it internally, and report whether or not its padding
+is valid.</li>
+</ol>
+<p>Neither the encryption key nor the plaintext is ever revealed to us.
+We use the PKCS#7 padding implemented in the previous sets, but any
+padding would work. As we will see, we can recover the entire plaintext
+only by repeatedly querying whether a suitably crafted input has a valid
+padding.</p>
+<h2 id="background">Background</h2>
+<p>The oracle simulates an API that returns different kind of error
+messages based on whether the padding is wrong or not. We can imagine
+that there is some logic such as</p>
+<pre><code>endpoint(encrypted-cookie):
+  cookie, ok = unpad(decrypt(encrypted-cookie))
+  if not ok:
+    return &quot;invalid padding&quot;
+
+  user-profile, ok = parse(cookie)
+  if not ok:
+    return &quot;invalid cookie&quot;
+
+  ... do something with user-profile ...</code></pre>
+<p>We pass a suitably crafted ciphertext, and receive a different
+response based on whether the underlying plaintext’s padding is valid or
+not. Because of how we modify the ciphertext, it will almost certainly
+decrypt to some nonsense and fail to parse. That’s OK though; all we
+care about is knowing whether the padding is valid (for example
+<code>\x03\x03\x03</code>) or not (for example
+<code>\x01\x02\x03</code>).</p>
+<p>If the endpoint didn’t return different error messages for the two
+cases, we could still utilize timing information - correct padding also
+has to parse the cookie, so it would take slightly longer than the
+padding validation by itself.</p>
+<h2 id="attack">Attack</h2>
+<p>Let’s get back to Wikipedia’s CBC decryption image: <img
+src="/static/images/CBC_decryption.svg" alt="CBC-decryption" /> The
+attack will be repeated for the individual blocks, so it’s enough to
+focus on the first section where we XOR the IV with the decryption
+function’s output. We will denote the output of the decryption function
+by <code>X</code>, so that in the first part of the picture, we have
+<code>X = decrypt(ciphertext, key)</code> and
+<code>IV XOR X = plaintext</code>. We will calculate the plaintext bytes
+from the end: start with <code>plaintext[15]</code>, then
+<code>plaintext[14]</code>, all the way to <code>plaintext[0]</code>.
+Then we repeat for the next block with the first ciphertext block
+substituted for the IV, and keep going until we reach the end.</p>
+<p>We iterate over all 256 possible values a byte can attain, and set
+the last byte of the IV to that value. For each value, we call the
+oracle to see whether the padding is valid. Once we find a
+<code>b</code> such that
+<code>padding-valid(IV[0:15] || b, ciphertext)</code> returns
+<code>true</code>, we stop iterating. At this point, we know the
+following:</p>
+<ul>
+<li><code>padding-valid(IV[0:15] || b, ciphertext) = true</code> -
+that’s what the oracle just told us.</li>
+<li><code>IV XOR X = plaintext</code> - that’s just what we defined
+<code>X</code> to be.</li>
+<li><code>X[15] XOR b = 0x01</code> - that’s because the oracle told us
+the padding is valid, and we are changing just the last byte. Note that
+there is a small gotcha that we are now ignoring for simplicity.</li>
+<li><code>X[15] = b XOR 0x01</code> - this follows from the previous
+equality.</li>
+</ul>
+<p>At this point, we can recover the last byte of the plaintext block.
+Because <code>plaintext = IV XOR X</code>, we can calculate
+<code>plaintext[15] = IV[15] XOR X[15] = IV[15] XOR b XOR 0x01</code>.</p>
+<p>Before decrypting the rest of the block, let’s deal with the gotcha
+that I talked about. It can only happen when calculating the last byte
+of the plaintext (regardless of the block), so we won’t need to worry
+about it later. If the second to last byte of the plaintext block is
+<code>0x02</code>, we might first find a <code>b</code> such that it
+sets the last byte of the plaintext to <code>0x02</code> instead of the
+<code>0x01</code> that we want, producing a valid padding
+(<code>\x02\x02</code> is a valid PKCS#7 padding). This is easy to check
+though - whenever we are calculating the last byte and obtain a valid
+padding, we try to scramble the second to last byte of the IV and check
+the padding once more. If the padding becomes invalid, we know that we
+have reached a case of <code>&lt;not-0x02&gt;0x02</code>, and we have to
+keep iterating <code>b</code> until we find one that sets the last byte
+of the plaintext to <code>0x01</code>.</p>
+<p>Let’s now calculate the second to last byte of the plaintext block;
+all the others will be done in a similar way. We start by setting the
+last IV byte to such a value that the last plaintext byte becomes
+<code>0x02</code>. We can do that:</p>
+<ul>
+<li>We want <code>IV[15] XOR X[15] = 0x02</code>.</li>
+<li>This is equivalent to <code>IV[15] = X[15] XOR 0x02</code>.</li>
+<li>Because of how we defined <code>X</code>, this is
+<code>IV[15] = IV[15] XOR plaintext[15] XOR 0x02</code>, and we have
+calculated the value <code>plaintext[15]</code> in the previous
+step.</li>
+</ul>
+<p>That’s almost it. Now we again iterate over all possible
+<code>b</code> between 0 and 255, set <code>IV[14]</code> to
+<code>b</code> and stop once the padding oracle tells us that the
+padding is valid. By repeating the previous step’s calculations, we get
+<code>plaintext[14] = IV[14] XOR X[14] = IV[14] XOR b XOR 0x02</code>.
+We repeat this for the rest of the block, fully decrypting it.</p>
+<p>Once we are finished, we continue with the next block, substituting
+the previous ciphertext block for the IV. For each block, we perform 16
+x 256 calculations, so this recovers the plaintext in a linear time with
+respect to the length of the ciphertext. Pretty neat!</p>
+<h1 id="challenge-18"><a
+href="https://cryptopals.com/sets/3/challenges/18">Challenge 18</a></h1>
+<p>This task is a preparation for the following two. We implement the
+CTR mode, which transforms a block cipher into a stream cipher. Perhaps
+unintuitively, it doesn’t actually encrypt the plaintext. Instead, it
+encrypts an incrementing state, forming blocks of a key stream. This key
+stream is then XORed with the plaintext, forming the ciphertext
+(reminiscent of the <a
+href="https://en.wikipedia.org/wiki/One-time_pad">one-time pad</a>). The
+advantage is that we don’t need to bother with any padding - when the
+plaintext ends, we just stop XORing it with the key stream.</p>
+<p>The question is how to form the state. If we simply started at 0 and
+incremented for each byte (or a block), then two plaintexts would get
+XORed with exactly the same key stream. This is very bad, as the next
+two challenges will show. Instead, the state consists of two parts
+concatenated together:</p>
+<ol type="1">
+<li>The nonce (“number used only once”), which must be unique for each
+message we encrypt; otherwise, they would be XORed with the same key
+stream.</li>
+<li>The counter, which increments for each block.</li>
+</ol>
+<p>The nice thing is that we don’t need to write a separate decryption
+function. Because XOR is symmetric, we can just encrypt the ciphertext
+with the same key stream to get back the plaintext.</p>
+<h1 id="challenge-19"><a
+href="https://cryptopals.com/sets/3/challenges/19">Challenge 19</a></h1>
+<p>Challenge 19 has us do manually what Challenge 20 has us then
+automate, so I’m just going to skip right to that.</p>
+<h1 id="challenge-20"><a
+href="https://cryptopals.com/sets/3/challenges/20">Challenge 20</a></h1>
+<p>We are given a list of ciphertext that have been each encrypted in
+the CTR mode. Unfortunately, all encryptions shared the same key and
+nonce, effectively using the same exact key stream for each. Reusing the
+encryption key isn’t a problem, but as its name suggests, the nonce must
+never be reused for different messages. We will see how that allows us
+to recover the plaintexts.</p>
+<p>We are given something like this:</p>
+<pre><code>ciphertext1 = plaintext1 XOR keystream
+ciphertext2 = plaintext2 XOR keystream
+ciphertext3 = plaintext3 XOR keystream
+ciphertext4 = plaintext4 XOR keystream</code></pre>
+<p>Because the key stream is always the same, all the bytes in the i-th
+column have been XORed with the same key byte. Does that remind you of
+anything? That’s almost exactly how we broke the Vigenère cipher in the
+<a href="/posts/cryptopals-set-1">first set</a>. The key doesn’t repeat
+here, but otherwise, we can again recover it byte by byte by considering
+the individual columns. The only problem is that the further we go, the
+less data we have: the shorter strings will end, leaving us with only a
+handful of longer strings to work with. As such, we will typically miss
+the last few bytes. We can still recover the beginning almost perfectly
+though.</p>
+<p>The lesson here is that if you reuse a nonce for encrypting multiple
+messages in the CTR mode, your encryption can be trivially broken.</p>
+<h1 id="challenge-21"><a
+href="https://cryptopals.com/sets/3/challenges/21">Challenge 21</a></h1>
+<p>In this challenge, we implement the famous Mersenne Twister random
+number generator. Rather than trying to explain how it works, I’ll just
+link its home page with the reference implementation and test vector: <a
+href="https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/emt.html"
+class="uri">https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/emt.html</a>.
+We will use it in the following challenges to show how unsafe random
+number generation can break your cryptography.</p>
+<h1 id="challenge-22"><a
+href="https://cryptopals.com/sets/3/challenges/22">Challenge 22</a></h1>
+<p>We use the current timestamp as the seed to our pseudorandom number
+generator and show that it can be easily recovered from an observed
+random value. This attack works against any random number generator, not
+just the Mersenne Twister. Even using a cryptographically-secure random
+number generator wouldn’t help - the seed simply doesn’t have enough
+entropy. The attacker can simply bruteforce through the (relatively few)
+possible seeds, run the generator, and compare the generated values.
+Once they have the seed, they can generate exactly the same random
+values as us. If we use them to for example create an AES encryption
+key, we obviously have a problem.</p>
+<p>To calculate the entropy, suppose the following:</p>
+<ol type="1">
+<li>We seed the generator with the current timestamp at the
+<code>T1</code>.</li>
+<li>The attacker observes the generated value at time <code>T2</code>;
+<code>T2 &gt; T1</code>.</li>
+</ol>
+<p>Assume we use the usual Unix timestamp that measures the number of
+non-leap seconds elapsed since 00:00:00 UTC, January 1 1970. The
+attacker then needs to iterate over all seconds in the interval
+<code>[T1, T2]</code>, instantiate a new MT19937 generator seeded with
+the current second, and compare its output with the captured random
+value. That’s <code>T2 - T1 + 1</code> values in total, whose entropy is
+<code>log2(T2 - T1 + 1)</code> bits. Even if they wait 24 hours before
+capturing the random output, that’s a laughable
+<code>log2(86400) ~ 16.4</code> bits of entropy.</p>
+<p>This only works if the attacker knows we are using the MT19937
+generator. In practice, they can either guess this based on the language
+our service is written in (check the standard library and see what
+generator is used), or try several common generators.</p>
+<p>I didn’t want the tests to take a long time, so instead of sleeping
+several seconds and using the Unix timestamp as the seed like the task
+suggested, I converted everything to milliseconds.</p>
+<h1 id="challenge-23"><a
+href="https://cryptopals.com/sets/3/challenges/23">Challenge 23</a></h1>
+<p>In this challenge, we see what does it mean that a random number
+generator isn’t cryptographically secure.</p>
+<h2 id="background-1">Background</h2>
+<p>The length of Mersenne Twister state array is 624 32-bit numbers.
+After initialization, it works by repeating these two phases:</p>
+<ol type="1">
+<li>Generate 624 pseudorandom numbers by iterating through the state
+array, applying a tempering operation on each element, and returning the
+result.</li>
+<li>Apply a twisting operation on the state array, completely
+recalculating it.</li>
+</ol>
+<p>By observing the full run of 624 generated numbers (before a twist is
+applied), we can recover the state array. At this point we can clone the
+generator and keep producing exactly the same output as the original
+one. If the Mersenne Twister generator is used to generate encryption
+keys or any other cryptographic material, the attacker can simply
+capture enough output, clone the generator, and then generate the same
+keys.</p>
+<p>It’s improbable that the attacker starts collecting the random data
+right after the twisting operation has been applied. Instead, they will
+likely start somewhere inside the twisting period. As long as they
+capture 2 x 624 generated numbers, they are guaranteed to observe one
+full run though. They can then recover the state array, make their
+generator output a number, and compare it to the next captured number.
+By iterating this process, they will eventually match the output,
+confirming that the recovered state array is correct.</p>
+<h2 id="attack-1">Attack</h2>
+<p>The tempering operation works like this:</p>
+<pre><code>y0 := state[index]
+index := index + 1
+
+y1 := y0 XOR (y0 &gt;&gt; 11)
+y2 := y1 XOR ((y1 &lt;&lt; 7) AND 0x9d2c5680)
+y3 := y2 XOR ((y2 &lt;&lt; 15) AND 0xefc60000)
+y4 := y3 XOR (y3 &gt;&gt; 18)
+
+return y4</code></pre>
+<p>We see that it consists of two kinds of operations:</p>
+<ol type="1">
+<li>XOR a value with itself, shifted to the right.</li>
+<li>XOR a value with itself, shifted to the left and ANDed with a
+constant.</li>
+</ol>
+<p>Both these operations are reversible. Once we find the reverse, we
+can apply them to <code>y4</code> in reverse order to recover
+<code>y0</code>.</p>
+<h3 id="inverting-the-right-shift">Inverting the right shift</h3>
+<p>Let’s start with reverting the right shift:
+<code>y1 := y0 XOR (y0 &gt;&gt; s)</code>. At first, it looks like we
+are losing some information - by shifting a value to the right by
+<code>s</code>, we throw away the <code>s</code> least-significant bits.
+If that was all we were doing, then yes, we would be throwing something
+away. However, what we are doing on top is XOR this with the original
+value. Consider this example:</p>
+<pre><code>Tempering:
+
+      s                = 11 (decimal)
+      y0               = 10010110 11011001 00110101 00011101 (binary)
+      y0 &gt;&gt; s          = 00000000 00010010 11011011 00100110 (binary)
+y1 := y0 XOR (y0 &gt;&gt; s) = 10010110 11001011 11101110 00111011 (binary)
+                         ^^^^^^^^ ^^^
+                         The s most-significant bits are the same as in y</code></pre>
+<p>We are given <code>y1</code> and <code>s</code>, and have to recover
+<code>y0</code>. We see that by being XORed to <code>s = 11</code>
+zeros, the first <code>s = 11</code> bits of <code>y0</code> get copied
+to <code>y1</code>. The following <code>s = 11</code> bits of
+<code>y0</code> are XORed with the first <code>s = 11</code> bits of
+<code>y0</code> (because of the shift), so by XORing them again with the
+same values, we recover the next <code>s = 11</code> bits of
+<code>y0</code>. We keep going in this way until the entire
+<code>y0</code> has been recovered. Continuing the example (denoting the
+recovered bits by <code>^</code>):</p>
+<pre><code>Untempering:
+
+x0 := y1                = 10010110 11001011 11101110 00111011
+                          ^^^^^^^^ ^^^
+x0 &gt;&gt; s                 = 00000000 00010010 11011001 01111101
+x1 := y1 XOR (x0 &gt;&gt; s)  = 10010110 11011001 00110111 01000110
+                          ^^^^^^^^ ^^^^^^^^ ^^^^^^
+x1 &gt;&gt; s                 = 00000000 00010010 11011011 00100110
+x2 := y1 XOR (x1 &gt;&gt; s)  = 10010110 11011001 00110101 00011101
+                          ^^^^^^^^ ^^^^^^^^ ^^^^^^^^ ^^^^^^^^</code></pre>
+<p>The algorithm can be expressed as follows:</p>
+<pre><code>revert-right-shift(y, s):
+  x = y
+  for i = 0, ..., 32 / s + 1:
+    x = y XOR (x &gt;&gt; s)
+  return x</code></pre>
+<h3 id="inverting-the-left-shift">Inverting the left shift</h3>
+<p>Next, let’s look at how to invert the left shift:
+<code>y1 := y0 XOR ((y0 &lt;&lt; s) AND c)</code>. This looks scary
+because the XORed value is further scrambled by ANDing it with a
+constant, but the approach is almost the same. Let’s again look at an
+example with the same <code>y0</code>:</p>
+<pre><code>Tempering:
+
+      s                      = 7
+      c = 0x9d2c5680         = 10011101 00101100 01010110 10000000
+      y0                     = 10010110 11011001 00110101 00011101
+      y0 &lt;&lt; s                = 01101100 10011010 10001110 10000000
+      (y0 &lt;&lt; s) AND c        = 00001100 00001000 00000110 10000000
+y1 := y0 ^ ((y0 &lt;&lt; s) AND c) = 10011010 11010001 00110011 10011101</code></pre>
+<p>Again, we are given <code>y1</code>, <code>s</code> and
+<code>c</code>, and have to recover <code>y0</code>. Similarly to the
+previous case, we see that the <code>s = 7</code> least-significant bits
+of <code>y0</code> get XORed with zeros, getting copied. We use a
+similar approach and keep shifting the <code>s = 7</code> bits,
+eventually recovering the full <code>y0</code>. We just need to take
+care to AND them with the constant <code>c</code> before XORing.
+Continuing the example (again denoting the recovered bits by
+<code>^</code>):</p>
+<pre><code>Untempering:
+
+x0 := y1                       = 10011010 11010001 00110011 10011101
+                                                             ^^^^^^^
+x0 &lt;&lt; s                        = 01101000 10011001 11001110 10000000
+(x0 &lt;&lt; s) AND c                = 00001000 00001000 01000110 10000000
+x1 := y1 XOR ((x0 &lt;&lt; s) AND c) = 10010010 11011001 01110101 00011101
+                                                     ^^^^^^ ^^^^^^^^
+x1 &lt;&lt; s                        = 01101100 10111010 10001110 10000000
+(x1 &lt;&lt; s) AND c                = 00001100 00101000 00000110 10000000
+x2 := y1 XOR ((x1 &lt;&lt; s) AND c) = 10010110 11111001 00110101 00011101
+                                             ^^^^^ ^^^^^^^^ ^^^^^^^^
+x2 &lt;&lt; s                        = 01111100 10011010 10001110 10000000
+(x2 &lt;&lt; s) AND c                = 00011100 00001000 00000110 10000000
+x3 := y1 XOR ((x2 &lt;&lt; s) AND c) = 10000110 11011001 00110101 00011101
+                                     ^^^^ ^^^^^^^^ ^^^^^^^^ ^^^^^^^^
+x3 &lt;&lt; s                        = 01101100 10011010 10001110 10000000
+(x3 &lt;&lt; s) AND c                = 00001100 00001000 00000110 10000000
+x4 := y1 XOR ((x3 &lt;&lt; s) AND c) = 10010110 11011001 00110101 00011101
+                                 ^^^^^^^^ ^^^^^^^^ ^^^^^^^^ ^^^^^^^^</code></pre>
+<p>The algorithm can be expressed as follows:</p>
+<pre><code>revert-left-shift(y, s, c):
+  x = y
+  for i = 0, ..., 32 / s + 1:
+    x = y XOR ((x &lt;&lt; s) AND c)
+  return x</code></pre>
+<h2 id="mitigation">Mitigation</h2>
+<p>The challenge asks us what would happen if the tempered output was
+transformed with a cryptographic hash function before returning. Because
+the whole point of a cryptographic hash function is to not be
+reversible, this would solve the problem. At the same time, the hashing
+operation would slow the algorithm down. It also feels like patching a
+non-cryptographically secure algorithm (by design) to become one.
+Instead, it would be better to use a generator designed from the start
+to be cryptographically-secure.</p>
+<h1 id="challenge-24"><a
+href="https://cryptopals.com/sets/3/challenges/24">Challenge 24</a></h1>
+<p>The last challenge has two parts. In the first one, we use the
+MT19937 generator’s output as a keystream and XOR it with a plaintext to
+form a ciphertext, kind of like a poor man’s stream cipher. There are
+several problems with this:</p>
+<ol type="1">
+<li>We saw in the previous challenge that given enough output, the
+MT19937 generator can be reversed. The attacker could simply feed the
+cipher a known plaintext, XOR it again with the ciphertext, obtain the
+key stream, and recompute the original seed from that.</li>
+<li>The generator uses 32-bit seeds, and 2^32 values can be easily
+bruteforced.</li>
+</ol>
+<p>The challenge makes this even easier by only using a 16-bit seed.
+Given a plaintext and a ciphertext pair, we can easily try out all the
+2^16 possible values, decrypt the ciphertext with the candidate seed,
+and compare with the plaintext. The challenge actually has us prepend a
+random prefix before encrypting, but that just means we compare the
+suffixes instead of the full strings.</p>
+<p>In the second part, we use the MT19937 generator to generate a random
+password reset token, using the Unix timestamp as the seed. Similarly to
+Challenge 22, there just isn’t enough entropy in the current time. We
+can quickly try out all the values between now and a reasonable value in
+the past (I went for [now - 60 x 60 x 24 seconds, now]), generate a
+token with that seed, and compare with the actual token.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>

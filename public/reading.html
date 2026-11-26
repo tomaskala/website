@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Reading</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+</head>
+<body>
+<header class="site-header">
+  <nav>
+    <ul>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/posts.html">Posts</a></li>
+      <li><a href="/reading.html">Reading</a></li>
+      <li><a href="/about.html">About</a></li>
+    </ul>
+  </nav>
+
+  <img src="/static/pallokala.png" alt="pallokala" />
+</header>
+
+<main>
+<header id="title-block-header">
+<h1 class="title">Reading</h1>
+</header>
+<p>Below are some technology books that I’ve read over the years which
+helped me in my career, or influenced me in some other way.</p>
+<h1 id="computer-networks">Computer networks</h1>
+<p>Despite working in the field, I didn’t receive much formal education
+in computer networks at my university, so I had to learn the theory
+myself.</p>
+<h2
+id="larry-peterson-bruce-davie---computer-networks-a-systems-approach">Larry
+Peterson &amp; Bruce Davie - Computer Networks: A Systems Approach</h2>
+<p>This is the first book everyone recommends for learning about
+computer networks. It follows the standard OSI model from the bottom up,
+much like the material is taught in schools.</p>
+<p>I felt like the higher in the model the book went, the less specific
+the authors were, as if they were experts on the lower layers but not so
+much on the upper ones. This is partly due to the multitude of protocols
+available in the application layer. The book has to balance between
+diving deep into a few key protocols, or doing a quick pass over
+many.</p>
+<p>One thing I did not like is that the authors often got sidetracked by
+describing obsolete protocols from the 70’s. Likewise, tedious
+explanations of how JPEG, MP3 and other encodings work felt out of
+place.</p>
+<p>Still, I probably owe most of my networking knowledge to this book. I
+read it cover to cover shortly after being assigned to a traffic
+analysis project with not much prior domain knowledge, and benefited
+from it incredibly.</p>
+<h2
+id="jim-kurose-keith-ross---computer-networking-a-top-down-approach">Jim
+Kurose &amp; Keith Ross - Computer Networking: A Top-Down Approach</h2>
+<p>This is the second networking book I read, and I think that’s exactly
+the way it should be read. As the name suggests, the book goes from the
+top down in the OSI model, starting from the application layer. To make
+that work though, the authors need to quickly go over the transport
+layer, because one needs to know about ports and reliable transmission
+in order to discuss how HTTP works. In general, one has to borrow
+concepts from the lower layers in order to explain the higher layers, so
+the whole thing of going top-down doesn’t really work.</p>
+<p>This was OK when I read it as the second book, but would be really
+confusing for a beginner. The book served as an excellent refresher for
+concepts I learned in the Peterson &amp; Davie book though.</p>
+<h1 id="computer-science">Computer science</h1>
+<p>I find all the mathematics behind computers amazingly cool. I have
+studied it a lot, both at the university and by myself, and I even look
+for science fiction books with computability concepts. Computability and
+complexity theory, formal languages, logic and graph theory are to this
+day my favorite mathematical domains.</p>
+<h2
+id="charles-petzold---code-the-hidden-language-of-computer-hardware-and-software">Charles
+Petzold - Code: The Hidden Language of Computer Hardware and
+Software</h2>
+<p>This is what I wish my hardware courses were. A pretty short book
+that takes us on a journey from propositional logic and logical circuits
+over the inner workings of the CPU and memory all the way to how an
+entire computer works.</p>
+<p>One thing I remember in particular is that I’ve always wondered where
+the translation from the assembly (or, equivalently, the machine code)
+to some sort of an electrical signal occurs. This books explains that
+there is no such translation, and that the machine code is exactly equal
+to the signal.</p>
+<h2 id="charles-petzold---the-annotated-turing">Charles Petzold - The
+Annotated Turing</h2>
+<p>Another delightful and short book, this is an annotated version of
+Alan Turing’s paper “On Computable Numbers, with an Application to the
+Entscheidungsproblem”, originally published in 1936. The paper is
+supplied with numerous notes, explanations, corrections, and also
+historical background in an attempt to make it more approachable.</p>
+<p>This is the paper that introduced what later became known as the
+Turing Machine, which serves as the theoretical foundation of all
+computers. However, Alan Turing did not explore them for this purpose;
+instead, his goal was to resolve the Entscheidungsproblem, which can be
+summarized as “Can there be a mechanical procedure that would, for any
+logical statement, output whether this statement is universally
+valid?”</p>
+<h1 id="programming-languages">Programming languages</h1>
+<p>I got interested in programming language internals around the time I
+started learning Haskell, as is typical. I wrote a few toy Lisp
+interpreters and even production-ready network protocol parsers, but I
+never got around to implementing a full programming language before
+reading the following book.</p>
+<h2 id="robert-nystrom---crafting-interpreters">Robert Nystrom -
+Crafting Interpreters</h2>
+<p>This has to be the most beautiful book that I’ve ever read. The
+amount of work that went into creating all the diagrams and code
+sections is absolutely mind-blowing, and I highly recommend reading the
+author’s blog where he describes his writing approach.</p>
+<p>Two fully working interpreters for a scripting language called Lox
+are described. One in Java, which is a simple tree-walking interpreter,
+that although full-fledged, suffers from performance issues stemming
+from chasing pointers in the AST all around the memory.</p>
+<p>The other interpreter, written in C, solves this problem by instead
+compiling Lox into a bytecode and interpreting that using a virtual
+machine. Notably, being written in C, the interpreter also needs a
+working garbage collector, which we got for free in the previous Java
+implementation.</p>
+<p>Lox itself, as well as the second interpreter, are heavily inspired
+by Lua, probably my all-time favorite language. The second interpreter
+also shows how to implement several data structures typically used in an
+interpreter, simply because C doesn’t provide them.</p>
+<h1 id="software-engineering">Software engineering</h1>
+<p>Finally, there are some books related to the general software
+engineering practices.</p>
+<h2 id="martin-kleppmann---designing-data-intensive-applications">Martin
+Kleppmann - Designing Data-Intensive Applications</h2>
+<p>This book helped me not feel so lost in modern scalable applications.
+I particularly like the viewpoint that most systems - caches, storage,
+message brokers - can be viewed as databases, just each with different
+requirements and trade-offs.</p>
+<p>It’s impossible to go in depth, given how many different systems
+there are, but the book does a pretty good job of describing the
+principles. I learned about what components a scalable application
+consists of, how they interact, what can go wrong, and when (not) to use
+them. By understanding the building blocks and having the vocabulary, I
+can quickly get familiar with new applications and know what to look for
+when diagnosing issues.</p>
+</main>
+
+<footer>
+  <p>&copy; 2022 Tomas Kala</p>
+</footer>
+</body>
+</html>
