@@ -1,0 +1,44 @@
+[
+  {
+    "module": "tomaskala.com/maskmail",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/maskmail",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
+  },
+  {
+    "module": "tomaskala.com/cryptopals",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/cryptopals",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
+  },
+  {
+    "module": "tomaskala.com/mapgen",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/mapgen",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
+  },
+  {
+    "module": "tomaskala.com/stun",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/stun",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
+  },
+  {
+    "module": "tomaskala.com/glisp",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/glisp",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
+  },
+  {
+    "module": "tomaskala.com/stego",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/stego",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
+  }
+]

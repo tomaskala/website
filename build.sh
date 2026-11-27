@@ -7,6 +7,9 @@ staticdir='static'
 includedir='include'
 outdir='public'
 
+govanity='govanity.json'
+redirects='_redirects'
+
 index="$pagesdir/index.md"
 posts="$pagesdir/posts.md"
 about="$pagesdir/about.md"
@@ -24,14 +27,36 @@ prepare() {
 
 build() {
   infile="$1"
-  outfile="${infile%.md}.html"
+  outfile="$outdir/${infile%.md}.html"
   pandoc "$infile" \
-    --output "$outdir/$outfile" \
+    --output "$outfile" \
     --standalone \
     --css "/$css" \
     --include-in-header "$inheader" \
     --include-before-body "$beforebody" \
     --include-after-body "$afterbody"
+}
+
+gomodules() {
+  jq --raw-output '.[] | "\(.module) \(.vcs) \(.repository) \(.dirpath) \(.filepath)"' <"$govanity" |
+    while read -r module vcs repository dirpath filepath; do
+      modulename="${repository##*/}"
+      outfile="$outdir/$modulename.html"
+      cat >"$outfile" <<EOF
+<!doctype html>
+<html>
+  <head>
+    <meta name="go-import" content="$module $vcs $repository" />
+    <meta name="go-source" content="$module $repository $repository$dirpath{/dir} $repository$filepath{/dir}/{file}#L{line}" />
+
+    <meta http-equiv="content-type" content="text/html; charset=utf-8" />
+    <meta http-equiv="refresh" content="0; url=$repository" />
+  </head>
+</html>
+EOF
+
+      printf '/%s/* /%s 200\n' "$modulename" "$modulename" >>"$outdir/$redirects"
+    done
 }
 
 finish() {
@@ -50,5 +75,7 @@ build "$index"
 build "$posts"
 build "$about"
 build "$reading"
+
+gomodules
 
 finish
