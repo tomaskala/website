@@ -10,10 +10,11 @@ As always, my implementation can be found on [GitHub](https://github.com/tomaska
 
 # Lessons learned
 
-- When CBC-MAC is used, the IV must remain fixed. If you allow the attacker to control the IV, they gain full control over the first block of the message ([Challenge 49](#challenge-49httpscryptopalscomsets7challenges49) Part 1).
-- CBC-MAC is vulnerable to length-extension attacks ([Challenge 49](#challenge-49httpscryptopalscomsets7challenges49) Part 2).
-- Cryptographic hash functions and MACs serve entirely different purposes. Using one in place of the other is a very bad idea ([Challenge 50](#challenge-50httpscryptopalscomsets7challenges50)).
-- Compressing a plaintext before encrypting it sounds like a good idea, but it can actually leak information, enabling an attacker to discover a piece of the plaintext under certain scenarios. See the [CRIME](https://en.wikipedia.org/wiki/CRIME) and [BREACH](https://en.wikipedia.org/wiki/BREACH) attacks ([Challenge 51](#challenge-51httpscryptopalscomsets7challenges51)).
+- When CBC-MAC is used, the IV must remain fixed. If you allow the attacker to control the IV, they gain full control over the first block of the message (Challenge 49 Part 1).
+- CBC-MAC is vulnerable to length-extension attacks (Challenge 49 Part 2).
+- Cryptographic hash functions and MACs serve entirely different purposes. Using one in place of the other is a very bad idea (Challenge 50).
+- Compressing a plaintext before encrypting it sounds like a good idea, but it can actually leak information, enabling an attacker to discover a piece of the plaintext under certain scenarios. See the [CRIME](https://en.wikipedia.org/wiki/CRIME) and [BREACH](https://en.wikipedia.org/wiki/BREACH) attacks (Challenge 51).
+- Combining multiple hash functions for a better collision resistance doesn't work as expected (Challenge 52).
 
 # [Challenge 49](https://cryptopals.com/sets/7/challenges/49)
 
@@ -303,6 +304,83 @@ Using a block cipher makes the attack slightly more complicated, because the pad
 We keep prepending an increasing number of random bytes to the payload; these should compress poorly and as such each add one to the compressed length. Eventually they will push the payload one byte below the block boundary where our correct guess results in a shorted payload.
 
 # [Challenge 52](https://cryptopals.com/sets/7/challenges/52)
+
+## Background
+
+This challenge focuses on finding collisions in hash functions based on the [Merkle–Damgård construction](https://en.wikipedia.org/wiki/Merkle%E2%80%93Damg%C3%A5rd_construction), such as MD5, SHA-1 or SHA-2. Let's first see what the construction looks like before exploring the challenge.
+
+The Merkle–Damgård construction is a method for building collision-resistant cryptographic hash functions out of collision-resistant one-way compression functions. Provided that the compression function is collision-resistant and an appropriate padding scheme is used, the resulting hash function is also collision-resistant. In pseudo-code, it looks like this:
+
+```
+md-core(h, block):
+  return compression(h, block)
+
+md-hash(h, message):
+  for block in pad(message):
+    h := md-core(h, compression, block)
+
+  return h
+```
+
+That is, the scheme splits a message into equal-sized blocks and iteratively applies the compression function to each block and the current state `h`, producing a new state. The final state is the hash of the message. This makes it clear why the construction is vulnerable to length-extension attacks: given a hash, one can continue with the calculation by using the hash as the initial state. 
+
+The task has us construct an intentionally weak hash function so that the calculations don't take so long; it's enough for the state to be a few bytes long. We will use AES-128 keyed with the current state `h` as the compression function.
+
+## Generating collisions
+
+One of the problems with this scheme is that the number of collisions scales sublinearly. That is, if we can find _a_ collision, we can easily extend it to _many_ collisions.
+
+To find one collision, a pair of blocks `b != b'` such that `md-core(h, b) = md-core(h, b')`, we can just randomly generate message pairs until we find one that hashes to the same value. Alternatively, we can enumerate all possible blocks until we find a colliding pair, because there is only `2^16` of them (given that we are using AES-128 as the compression function). Because of the birthday paradox, finding a colliding pair is expected to take `2^8` work.
+
+We find `n` such colliding pairs, iterating the state `h` to each new pair's hash:
+
+- `md-core(h_0, b_1) = md-core(h_0, b'_1) = h_1`
+- `md-core(h_1, b_2) = md-core(h_1, b'_2) = h_2`
+- ...
+- `md-core(h_(n-1), b_n) = md-core(h_(n-1), b'_n)`
+
+These `n` colliding block pairs can be combined into `2^n` colliding messages that are all different and all hash to the same value. Given that finding a colliding block pair took `2^8` work, combining them to `2^n` messages takes only `n*2^8` work (generating `2^n` messages of course takes at least `2^n` operations, but these are independent of the hash function's collision resistance).
+
+Let's arrange the colliding pairs `(b_i, b'_i)` into a table:
+
+```
+h_0   h_1    h_2    ...   h_n
+------------------------------
+      b_1    b_2    ...   b_n
+
+      b'_1   b'_2   ...   b'_n
+```
+
+Because both blocks of the same pair hash to the same value, it doesn't matter which one we choose, because the hash will be the same. For example, the following messages all hash to the same value:
+
+- `b_1 || b_2`: `md-hash(h_0, b_1 || b_2) = md-core(md-core(h_0, b_1), b_2) = md-core(h_1, b_2) = h_2`
+- `b'_1 || b_2`: `md-hash(h_0, b'_1 || b_2) = md-core(md-core(h_0, b'_1), b_2) = md-core(h_1, b_2) = h_2`
+- `b_1 || b'_2`: `md-hash(h_0, b_1 || b'_2) = md-core(md-core(h_0, b_1), b'_2) = md-core(h_1, b'_2) = h_2`
+- `b'_1 || b'_2`: `md-hash(h_0, b'_1 || b'_2) = md-core(md-core(h_0, b'_1), b'_2) = md-core(h_1, b'_2) = h_2`
+
+In total, there are `2^n` ways to traverse the table from left to right and assemble messages of `n` blocks each, because at each point, we can choose whether to use block `b_i` or `b'_i`. This is very similar to calculating the powerset of a set.
+
+## Generating collisions of a concatenated hash function
+
+As the challenge says, people have tried to strengthen hash functions against collisions by concatenating them together. Given two hash functions `f` with collision resistance of `2^(b1/2)` and `g` with collision resistance of `2^(b2/2)`, we create a hash function `h` by concatenating them:
+
+```
+h(x) = f(x) || g(x)
+```
+
+We might expect that the collision resistances combine into `2^((b1+b2)/2) = 2^(b1/2) * 2^(b2/2)`. We know it's not true though, because a collision can be found in `2^(b1/2) + 2^(b2/2)`, based on our previous calculations.
+
+Supposing that the function `f` is cheaper to compute (i.e., `b1 < b2`), we proceed as follows:
+
+1. Generate `2^(b2/2)` collisions in `f`.
+2. Because of the birthday paradox, there is a good chance that the set also contains a collision for `g`.
+3. If it does not, go to step 1 and generate a new batch of collisions.
+
+Once we find a collision `msg1 != msg2` in both `f` and `g`, we have found a collision in the entire `h`:
+
+```
+h(msg1) = f(msg1) || g(msg1) = f(msg2) || g(msg2) = h(msg2)
+```
 
 # [Challenge 53](https://cryptopals.com/sets/7/challenges/53)
 
