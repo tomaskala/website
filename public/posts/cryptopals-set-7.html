@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="dcterms.date" content="2026-09-20" />
   <title>Cryptopals - Set 7</title>
@@ -33,27 +33,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="/static/style.css" />
   <meta name="color-scheme" content="light dark" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -86,23 +66,20 @@ href="https://github.com/tomaskala/cryptopals">GitHub</a>.</p>
 <ul>
 <li>When CBC-MAC is used, the IV must remain fixed. If you allow the
 attacker to control the IV, they gain full control over the first block
-of the message (<a
-href="#challenge-49httpscryptopalscomsets7challenges49">Challenge 49</a>
-Part 1).</li>
-<li>CBC-MAC is vulnerable to length-extension attacks (<a
-href="#challenge-49httpscryptopalscomsets7challenges49">Challenge 49</a>
-Part 2).</li>
+of the message (Challenge 49 Part 1).</li>
+<li>CBC-MAC is vulnerable to length-extension attacks (Challenge 49 Part
+2).</li>
 <li>Cryptographic hash functions and MACs serve entirely different
-purposes. Using one in place of the other is a very bad idea (<a
-href="#challenge-50httpscryptopalscomsets7challenges50">Challenge
-50</a>).</li>
+purposes. Using one in place of the other is a very bad idea (Challenge
+50).</li>
 <li>Compressing a plaintext before encrypting it sounds like a good
 idea, but it can actually leak information, enabling an attacker to
 discover a piece of the plaintext under certain scenarios. See the <a
 href="https://en.wikipedia.org/wiki/CRIME">CRIME</a> and <a
-href="https://en.wikipedia.org/wiki/BREACH">BREACH</a> attacks (<a
-href="#challenge-51httpscryptopalscomsets7challenges51">Challenge
-51</a>).</li>
+href="https://en.wikipedia.org/wiki/BREACH">BREACH</a> attacks
+(Challenge 51).</li>
+<li>Combining multiple hash functions for a better collision resistance
+doesn’t work as expected (Challenge 52).</li>
 </ul>
 <h1 id="challenge-49"><a
 href="https://cryptopals.com/sets/7/challenges/49">Challenge 49</a></h1>
@@ -430,8 +407,123 @@ the block boundary where our correct guess results in a shorted
 payload.</p>
 <h1 id="challenge-52"><a
 href="https://cryptopals.com/sets/7/challenges/52">Challenge 52</a></h1>
+<h2 id="background">Background</h2>
+<p>This challenge focuses on finding collisions in hash functions based
+on the <a
+href="https://en.wikipedia.org/wiki/Merkle%E2%80%93Damg%C3%A5rd_construction">Merkle–Damgård
+construction</a>, such as MD5, SHA-1 or SHA-2. Let’s first see what the
+construction looks like before exploring the challenge.</p>
+<p>The Merkle–Damgård construction is a method for building
+collision-resistant cryptographic hash functions out of
+collision-resistant one-way compression functions. Provided that the
+compression function is collision-resistant and an appropriate padding
+scheme is used, the resulting hash function is also collision-resistant.
+In pseudo-code, it looks like this:</p>
+<pre><code>md-core(h, block):
+  return compression(h, block)
+
+md-hash(h, message):
+  for block in pad(message):
+    h := md-core(h, compression, block)
+
+  return h</code></pre>
+<p>That is, the scheme splits a message into equal-sized blocks and
+iteratively applies the compression function to each block and the
+current state <code>h</code>, producing a new state. The final state is
+the hash of the message. This makes it clear why the construction is
+vulnerable to length-extension attacks: given a hash, one can continue
+with the calculation by using the hash as the initial state.</p>
+<p>The task has us construct an intentionally weak hash function so that
+the calculations don’t take so long; it’s enough for the state to be a
+few bytes long. We will use AES-128 keyed with the current state
+<code>h</code> as the compression function.</p>
+<h2 id="generating-collisions">Generating collisions</h2>
+<p>One of the problems with this scheme is that the number of collisions
+scales sublinearly. That is, if we can find <em>a</em> collision, we can
+easily extend it to <em>many</em> collisions.</p>
+<p>To find one collision, a pair of blocks <code>b != b'</code> such
+that <code>md-core(h, b) = md-core(h, b')</code>, we can just randomly
+generate message pairs until we find one that hashes to the same value.
+Alternatively, we can enumerate all possible blocks until we find a
+colliding pair, because there is only <code>2^16</code> of them (given
+that we are using AES-128 as the compression function). Because of the
+birthday paradox, finding a colliding pair is expected to take
+<code>2^8</code> work.</p>
+<p>We find <code>n</code> such colliding pairs, iterating the state
+<code>h</code> to each new pair’s hash:</p>
+<ul>
+<li><code>md-core(h_0, b_1) = md-core(h_0, b'_1) = h_1</code></li>
+<li><code>md-core(h_1, b_2) = md-core(h_1, b'_2) = h_2</code></li>
+<li>…</li>
+<li><code>md-core(h_(n-1), b_n) = md-core(h_(n-1), b'_n)</code></li>
+</ul>
+<p>These <code>n</code> colliding block pairs can be combined into
+<code>2^n</code> colliding messages that are all different and all hash
+to the same value. Given that finding a colliding block pair took
+<code>2^8</code> work, combining them to <code>2^n</code> messages takes
+only <code>n*2^8</code> work (generating <code>2^n</code> messages of
+course takes at least <code>2^n</code> operations, but these are
+independent of the hash function’s collision resistance).</p>
+<p>Let’s arrange the colliding pairs <code>(b_i, b'_i)</code> into a
+table:</p>
+<pre><code>h_0   h_1    h_2    ...   h_n
+------------------------------
+      b_1    b_2    ...   b_n
+
+      b&#39;_1   b&#39;_2   ...   b&#39;_n</code></pre>
+<p>Because both blocks of the same pair hash to the same value, it
+doesn’t matter which one we choose, because the hash will be the same.
+For example, the following messages all hash to the same value:</p>
+<ul>
+<li><code>b_1 || b_2</code>:
+<code>md-hash(h_0, b_1 || b_2) = md-core(md-core(h_0, b_1), b_2) = md-core(h_1, b_2) = h_2</code></li>
+<li><code>b'_1 || b_2</code>:
+<code>md-hash(h_0, b'_1 || b_2) = md-core(md-core(h_0, b'_1), b_2) = md-core(h_1, b_2) = h_2</code></li>
+<li><code>b_1 || b'_2</code>:
+<code>md-hash(h_0, b_1 || b'_2) = md-core(md-core(h_0, b_1), b'_2) = md-core(h_1, b'_2) = h_2</code></li>
+<li><code>b'_1 || b'_2</code>:
+<code>md-hash(h_0, b'_1 || b'_2) = md-core(md-core(h_0, b'_1), b'_2) = md-core(h_1, b'_2) = h_2</code></li>
+</ul>
+<p>In total, there are <code>2^n</code> ways to traverse the table from
+left to right and assemble messages of <code>n</code> blocks each,
+because at each point, we can choose whether to use block
+<code>b_i</code> or <code>b'_i</code>. This is very similar to
+calculating the powerset of a set.</p>
+<h2
+id="generating-collisions-of-a-concatenated-hash-function">Generating
+collisions of a concatenated hash function</h2>
+<p>As the challenge says, people have tried to strengthen hash functions
+against collisions by concatenating them together. Given two hash
+functions <code>f</code> with collision resistance of
+<code>2^(b1/2)</code> and <code>g</code> with collision resistance of
+<code>2^(b2/2)</code>, we create a hash function <code>h</code> by
+concatenating them:</p>
+<pre><code>h(x) = f(x) || g(x)</code></pre>
+<p>We might expect that the collision resistances combine into
+<code>2^((b1+b2)/2) = 2^(b1/2) * 2^(b2/2)</code>. We know it’s not true
+though, because a collision can be found in
+<code>2^(b1/2) + 2^(b2/2)</code>, based on our previous
+calculations.</p>
+<p>Supposing that the function <code>f</code> is cheaper to compute
+(i.e., <code>b1 &lt; b2</code>), we proceed as follows:</p>
+<ol type="1">
+<li>Generate <code>2^(b2/2)</code> collisions in <code>f</code>.</li>
+<li>Because of the birthday paradox, there is a good chance that the set
+also contains a collision for <code>g</code>.</li>
+<li>If it does not, go to step 1 and generate a new batch of
+collisions.</li>
+</ol>
+<p>Once we find a collision <code>msg1 != msg2</code> in both
+<code>f</code> and <code>g</code>, we have found a collision in the
+entire <code>h</code>:</p>
+<pre><code>h(msg1) = f(msg1) || g(msg1) = f(msg2) || g(msg2) = h(msg2)</code></pre>
 <h1 id="challenge-53"><a
 href="https://cryptopals.com/sets/7/challenges/53">Challenge 53</a></h1>
+<p>This challenge is based on <a
+href="https://www.schneier.com/wp-content/uploads/2016/02/paper-preimages.pdf">Second
+Preimages on n-bit Hash Functions for Much Less than 2^n Work</a> by
+John Kelsey and Bruce Schneier. I’ll only summarize the method here, so
+see the paper for full details.</p>
 <h1 id="challenge-54"><a
 href="https://cryptopals.com/sets/7/challenges/54">Challenge 54</a></h1>
 <h1 id="challenge-55"><a

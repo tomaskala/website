@@ -384,6 +384,8 @@ h(msg1) = f(msg1) || g(msg1) = f(msg2) || g(msg2) = h(msg2)
 
 # [Challenge 53](https://cryptopals.com/sets/7/challenges/53)
 
+This challenge is based on [Second Preimages on n-bit Hash Functions for Much Less than 2^n Work](https://www.schneier.com/wp-content/uploads/2016/02/paper-preimages.pdf) by John Kelsey and Bruce Schneier. I'll only summarize the method here, so see the paper for full details.
+
 # [Challenge 54](https://cryptopals.com/sets/7/challenges/54)
 
 # [Challenge 55](https://cryptopals.com/sets/7/challenges/55)
