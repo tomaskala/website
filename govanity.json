@@ -40,5 +40,12 @@
     "repository": "https://github.com/tomaskala/stego",
     "dirpath": "/tree/main",
     "filepath": "/blob/main"
+  },
+  {
+    "module": "tomaskala.com/control",
+    "vcs": "git",
+    "repository": "https://github.com/tomaskala/control",
+    "dirpath": "/tree/main",
+    "filepath": "/blob/main"
   }
 ]

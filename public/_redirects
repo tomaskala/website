@@ -4,3 +4,4 @@
 /stun/* /stun 200
 /glisp/* /glisp 200
 /stego/* /stego 200
+/control/* /control 200
