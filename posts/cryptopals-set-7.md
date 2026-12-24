@@ -15,6 +15,7 @@ As always, my implementation can be found on [GitHub](https://github.com/tomaska
 - Cryptographic hash functions and MACs serve entirely different purposes. Using one in place of the other is a very bad idea (Challenge 50).
 - Compressing a plaintext before encrypting it sounds like a good idea, but it can actually leak information, enabling an attacker to discover a piece of the plaintext under certain scenarios. See the [CRIME](https://en.wikipedia.org/wiki/CRIME) and [BREACH](https://en.wikipedia.org/wiki/BREACH) attacks (Challenge 51).
 - Combining multiple hash functions for a better collision resistance doesn't work as expected (Challenge 52).
+- The Merkle–Damgård construction does not achieve the exact (second) preimage resistance as a hash function should, though the attacks it allows are mostly of theoretical importance (Challenge 53).
 
 # [Challenge 49](https://cryptopals.com/sets/7/challenges/49)
 
@@ -385,6 +386,44 @@ h(msg1) = f(msg1) || g(msg1) = f(msg2) || g(msg2) = h(msg2)
 # [Challenge 53](https://cryptopals.com/sets/7/challenges/53)
 
 This challenge is based on [Second Preimages on n-bit Hash Functions for Much Less than 2^n Work](https://www.schneier.com/wp-content/uploads/2016/02/paper-preimages.pdf) by John Kelsey and Bruce Schneier. I'll only summarize the method here, so see the paper for full details.
+
+The goal of an n-bit cryptographic hash function is that finding a collision should take `2^(n/2)` work, and finding a (second) preimage should take `2^n` work. The paper shows that as long as the Merkle-Damgård construction is used, the hash function cannot satisfy this property (regardless of which compression function it uses internally). The authors show that for a message of `2^k` blocks, a second preimage can be found in about `k * 2^(n/2+1) + 2^(n-k+1)` work. For example, SHA-1's state consists of 160 bits, or 20 bytes, so we would expect that finding a (second) preimage took `2^160` work. Based on this paper though, given a message of `2^32` blocks (or `20 * 2^32` bytes, approximately 86 gigabytes), a second preimage can be found only in `32 * 2^(160/2+1) + 2^(160-32+1) = 32 * 2^81 + 2^129` work. This is mostly a theoretical result - the message has to be really long and the amount of computation involved is still out of reach. Being broken cryptographically means something else than being broken in practice.
+
+To remind, Merkle–Damgård construction works roughly like this:
+
+1. Pad the input message so it's an integer multiple of `n` bits in length, and that the length of the original (unpadded) message appears in the last block of the padded message.
+2. Starting at the initial state `h_0`, iterate `h_i = md-core(h_(i-1), b_i)` over all message blocks `b_i`.
+3. The value `h_i` after processing the last block is the hash output value.
+
+When searching for a second preimage, we want to find a message M' that hashes to the same value as the given message M. In other words, they share the last value `h_n`. Because of the iterated constructions, we can collide into any of the intermediate states `h_i` - as soon as we find a block that results in the same intermediate state, we can just append the remaining blocks of the original message M and are guaranteed to end up with the same hash value. Well, almost - the Merkle–Damgård construction protects against this attack by requiring that the original message's length appears in the padding.
+
+Instead, we can spend some time pre-calculating the so-called _(a,b)-expandable messages_ which will allow us to construct a message of any length between `a` and `b` blocks. Once we have that, we can collide into any intermediate state, determine how many blocks are missing to match the length of the original (unpadded) message, and expand the expandable message as needed, all while preserving the hash value.
+
+## Expandable messages
+
+The entire task starts with the assumption that we are given a message `M` consisting of `2^k` blocks. Each block is as long as the hash function's state. We will build a `(k, k + 2^k - 1)`-expandable message, which can be used to construct a message (with totally scrambled contents) of any length between `k` and `k + 2^k - 1` blocks (inclusive). Once we have that, we will see how that helps us to find a second preimage and match the original message's length in the padding.
+
+1. Start with the initial hash function state `h_0`.
+2. Repeat the following for `i = 1, ..., k`.
+   1. Find a collision between a single-block message and a message of `2^(k-i) + 1` blocks, using the state `h_(i-1)`.
+   2. Set `h_i` to be the hash value of the colliding messages.
+
+The last step finds a collision between a single-block message and a message consisting of 2 blocks. At each iteration we store both messages whose collision we found. When searching for collisions, we use `2^(k-1)` dummy blocks and only change the last block of the longer message, instead of hashing the entire long message.
+
+The result of this computation is a list of `k` pairs `(short_i, long_i)`. Each short message consists of a single block, and each `long_i` message consists of `2^(k-i) + 1` blocks. We can assemble them into a message of any length between `k` and `k + 2^k - 1` by iterating the list and picking the suitable value from each pair. Why these boundaries?
+
+1. If we pick the short (single-block) message from each pair, we end up with a `k`-block message, giving the lower bound.
+2. If we pick the long message from each pair, we accumulate `2^(k-i) + 1` blocks from `i=1` to `k`. This is a geometric series whose sum is `k + 2^k - 1`.
+
+## Finding a second preimage
+
+Having precalculated a `(k, k + 2^k - 1)`-expandable message and given a message `M` of `2^k` blocks, we can calculate a second preimage:
+
+1. Hash the entire message `M` and calculate a mapping between the intermediate hash states `h_i` and the block indices `i` they correspond to.
+2. Find a single-block bridge between the expandable message's final state to an intermediate state in the mapping. Note the index `i` it corresponds to. In other words, we want to find a single block so that `md-core(expandable message final state, bridge) = any intermediate state in the mapping`.
+3. Use the expandable message to generate a prefix of the right length so that `length(prefix || bridge || M[i:]) = length(M)`. This algorithm is called `ProduceMessage` in the paper.
+
+Because the collision includes the suffix of `M` and the prefix has the correct length, the padding is correct.
 
 # [Challenge 54](https://cryptopals.com/sets/7/challenges/54)
 
